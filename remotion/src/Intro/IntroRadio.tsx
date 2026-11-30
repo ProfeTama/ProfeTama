@@ -2,8 +2,7 @@ import {
   AbsoluteFill,
   Audio,
   Freeze,
-  Img,
-  interpolate,
+    interpolate,
   OffthreadVideo,
   random,
   Sequence,
@@ -20,10 +19,8 @@ const f = (n: string) => staticFile(`fotos/intro/${n}`);
 /** Línea de tiempo (frames a 30 fps) */
 export const IR = {
   tv: 0, // televisor sin señal
-  señal: 78, // la señal "engancha" y aparece la escuela
-  patio1: 84, // plano central del patio
-  patio2: 180, // nos acercamos al árbol
-  radio: 240, // la radio en la escuela (video original completo)
+  señal: 78, // la señal "engancha" y aparece la radio en la escuela
+  radio: 78, // la radio en la escuela (video original completo)
   radioDur: 291, // 9,7 s del video original
   corteRadio: 109, // frame del video donde cambia el plano (se tapa con interferencia de sintonía)
   ultimaImagen: 230, // desde el frame 231 el video original queda en negro (el audio sigue)
@@ -84,29 +81,13 @@ const TeleSinSenal: React.FC = () => {
   );
 };
 
-/* ───── Foto con movimiento lento de cámara (sin recortar lo importante) ───── */
-const PlanoFoto: React.FC<{ src: string; dur: number; desde: number; hasta: number; oy?: number }> = ({ src, dur, desde, hasta, oy = 55 }) => {
-  const frame = useCurrentFrame();
-  const t = interpolate(frame, [0, dur], [0, 1], clamp);
-  const e = 1 - Math.pow(1 - t, 2); // frena suave
-  const s = desde + (hasta - desde) * e;
-  return (
-    <AbsoluteFill style={{ background: "black", overflow: "hidden" }}>
-      <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${s})`, transformOrigin: `50% ${oy}%` }} />
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.45) 100%)" }} />
-    </AbsoluteFill>
-  );
-};
-
 export const IntroRadio: React.FC = () => {
   const frame = useCurrentFrame();
 
   // la señal engancha: interferencia que baja hasta quedar la imagen limpia
-  const fuerzaSenal = interpolate(frame, [IR.señal, IR.patio1 + 22], [1, 0], clamp);
-  const vhsSale = interpolate(frame, [IR.patio1, IR.patio1 + 30], [0.9, 0], clamp);
-  const lluviaSale = interpolate(frame, [IR.señal, IR.patio1 + 14], [0.9, 0], clamp);
-  const fundido2 = interpolate(frame, [IR.patio2, IR.patio2 + 22], [0, 1], clamp);
-  const fundidoRadio = interpolate(frame, [IR.radio, IR.radio + 20], [0, 1], clamp);
+  const fuerzaSenal = interpolate(frame, [IR.señal, IR.señal + 24], [1, 0], clamp);
+  const lluviaSale = interpolate(frame, [IR.señal, IR.señal + 16], [0.9, 0], clamp);
+  const vhsSale = interpolate(frame, [IR.señal, IR.señal + 30], [0.9, 0], clamp);
 
   // interferencia de sintonía que tapa el cambio de plano del video
   const c = IR.radio + IR.corteRadio;
@@ -114,26 +95,12 @@ export const IntroRadio: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ background: "black" }}>
-      {/* 2 y 3. La escuela: plano central del patio y acercamiento al árbol */}
-      <Sequence from={IR.señal} durationInFrames={IR.radio + 20 - IR.señal}>
-        <Glitch fuerza={fuerzaSenal}>
-          <PlanoFoto src={f("patio-central.jpg")} dur={IR.patio2 + 22 - IR.señal} desde={1.0} hasta={1.12} oy={60} />
-        </Glitch>
-      </Sequence>
-      <Sequence from={IR.patio2} durationInFrames={IR.radio + 20 - IR.patio2}>
-        <AbsoluteFill style={{ opacity: fundido2 }}>
-          <PlanoFoto src={f("patio-arbol.jpg")} dur={IR.radio + 20 - IR.patio2} desde={1.03} hasta={1.12} oy={65} />
-        </AbsoluteFill>
-      </Sequence>
-
-      {/* 4. La radio: la mano encuentra el dial y sale el audio */}
+      {/* La radio: la mano encuentra el dial y sale el audio */}
       <Sequence from={IR.radio} durationInFrames={IR.ultimaImagen + 1}>
-        <AbsoluteFill style={{ opacity: fundidoRadio }}>
-          <Glitch fuerza={sint * 0.9}>
-            <OffthreadVideo src={f("radio.mp4")} muted style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-          </Glitch>
-          {sint > 0.02 ? <Lluvia opacidad={sint * 0.55} /> : null}
-        </AbsoluteFill>
+        <Glitch fuerza={Math.max(sint * 0.9, fuerzaSenal)}>
+          <OffthreadVideo src={f("radio.mp4")} muted style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        </Glitch>
+        {sint > 0.02 ? <Lluvia opacidad={sint * 0.55} /> : null}
       </Sequence>
       {/* el video original termina en negro: sostenemos la última imagen con un acercamiento lento a la radio */}
       <Sequence from={IR.radio + IR.ultimaImagen + 1} durationInFrames={IR.radioDur - IR.ultimaImagen - 1 + IR.congelado}>
@@ -149,14 +116,14 @@ export const IntroRadio: React.FC = () => {
         </AbsoluteFill>
       </Sequence>
 
-      {/* 1. Televisor sin señal (encima, hasta que engancha la imagen) */}
+      {/* Televisor sin señal (encima, hasta que engancha la imagen) */}
       <Sequence durationInFrames={IR.señal}>
         <TeleSinSenal />
       </Sequence>
-      {frame >= IR.señal && frame < IR.patio1 + 14 ? <Lluvia opacidad={lluviaSale} /> : null}
+      {frame >= IR.señal && frame < IR.señal + 16 ? <Lluvia opacidad={lluviaSale} /> : null}
       {vhsSale > 0 ? <VHS intensidad={vhsSale} /> : null}
 
-      {/* ───── Sonido ───── */}
+      {/* ───── Sonido: solo TV sin señal, búsqueda del dial y la voz (sin música de fondo) ───── */}
       <Sequence durationInFrames={IR.señal + 8}>
         <Audio src={f("encendido.wav")} volume={0.6} />
       </Sequence>
@@ -166,14 +133,14 @@ export const IntroRadio: React.FC = () => {
       <Sequence from={41} durationInFrames={25}>
         <Audio src={f("tono.wav")} volume={0.5} />
       </Sequence>
-      <Sequence from={67} durationInFrames={IR.patio1 + 16 - 67}>
-        <Audio src={f("estatica.wav")} volume={(fr) => interpolate(fr, [0, 12, 33], [0.35, 0.3, 0], clamp)} />
+      <Sequence from={67} durationInFrames={IR.señal + 14 - 67}>
+        <Audio src={f("estatica.wav")} volume={(fr) => interpolate(fr, [0, 11, 25], [0.35, 0.3, 0], clamp)} />
       </Sequence>
-      <Sequence from={IR.patio1} durationInFrames={IR.radio + 30 - IR.patio1}>
-        <Audio src={f("ambiente.wav")} loop volume={(fr) => interpolate(fr, [0, 25, IR.radio - IR.patio1, IR.radio + 30 - IR.patio1], [0, 0.35, 0.3, 0], clamp)} />
+      <Sequence from={c - 10} durationInFrames={20}>
+        <Audio src={f("estatica.wav")} volume={(fr) => interpolate(fr, [0, 10, 20], [0, 0.18, 0], clamp)} />
       </Sequence>
       <Sequence from={IR.radio} durationInFrames={IR.radioDur}>
-        <Audio src={f("radio.wav")} />
+        <Audio src={f("radio_limpio.wav")} />
       </Sequence>
     </AbsoluteFill>
   );
