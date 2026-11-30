@@ -54,7 +54,7 @@ const OSDVerde: React.FC<{ texto: string }> = ({ texto }) => (
   </div>
 );
 
-const BarrasDeColor: React.FC = () => {
+export const BarrasDeColor: React.FC = () => {
   const colores = ["#c0c0c0", "#c0c000", "#00c0c0", "#00c000", "#c000c0", "#c00000", "#0000c0"];
   return (
     <AbsoluteFill>
