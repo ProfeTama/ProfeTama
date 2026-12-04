@@ -6,7 +6,7 @@ import { NEON } from "../Colacion/config";
 import { FUENTE_CROMO, FUENTE_SCRIPT, FUENTE_VHS } from "../Colacion/fuentes";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const f = (n: string) => staticFile(`fotos/presentacion/${n}`);
+export const f = (n: string) => staticFile(`fotos/presentacion/${n}`);
 
 /** Línea de tiempo (30 fps, 10 s) */
 export const PT = {
@@ -20,15 +20,19 @@ export const PT = {
 };
 
 // Pantalla del televisor en el cuadro 1920x1080 (medida sobre la foto)
-const P = { x: 390, y: 110, w: 1133, h: 740, r: 86 };
+export const P = { x: 390, y: 110, w: 1133, h: 740, r: 86 };
 // el contenido se arma en un lienzo de 1920x1080 escalado para cubrir la pantalla
-const ESC = Math.max(P.w / 1920, P.h / 1080);
+export const ESC = Math.max(P.w / 1920, P.h / 1080);
 
 /** Placa de título estilo programa de TV de los 80 */
-const Titulo: React.FC = () => {
+export const Titulo: React.FC<{ inicio?: number; arriba?: string; abajo?: string }> = ({
+  inicio = PT.engancha,
+  arriba = "PRESENTACIÓN",
+  abajo = "de los egresados",
+}) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const t = frame - PT.engancha;
+  const t = frame - inicio;
   const cromo = spring({ frame: t - 6, fps, config: { damping: 13, mass: 0.9 } });
   const zoom = interpolate(cromo, [0, 1], [3.2, 1]);
   const brillo = interpolate(t, [30, 70], [-30, 130], clamp);
@@ -54,7 +58,7 @@ const Titulo: React.FC = () => {
             opacity: Math.min(1, cromo * 1.5),
           }}
         >
-          PRESENTACIÓN
+          {arriba}
         </div>
         <div
           style={{
@@ -67,7 +71,7 @@ const Titulo: React.FC = () => {
             textShadow: `0 0 10px ${NEON.rosa}, 0 0 30px ${NEON.rosa}, 0 0 60px ${NEON.rosa}`,
           }}
         >
-          de los egresados
+          {abajo}
         </div>
         {/* destello de estrella sobre la letra */}
         <div
