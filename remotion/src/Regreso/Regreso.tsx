@@ -17,7 +17,7 @@ const PANT = { x: 352, y: 155, w: 1213, h: 694 };
 const MARCO = { x: 340, y: 141, w: 1236, h: 739 };
 
 /** Pulsos eléctricos limitados al borde del televisor */
-const Rayos: React.FC<{ fuerza: number }> = ({ fuerza }) => {
+export const Rayos: React.FC<{ fuerza: number }> = ({ fuerza }) => {
   const frame = useCurrentFrame();
   if (fuerza <= 0.02) return null;
   const n = Math.round(2 + fuerza * 10);
@@ -90,7 +90,7 @@ const LuzPantalla: React.FC<{ fuerza: number }> = ({ fuerza }) => {
 };
 
 /** Pantalla "normal" del presente: apagada, con un reflejo suave */
-const PantallaNormal: React.FC<{ resto: number }> = ({ resto }) => (
+export const PantallaNormal: React.FC<{ resto: number }> = ({ resto }) => (
   <>
     <div
       style={{

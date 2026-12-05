@@ -6,6 +6,7 @@ import { Cuaderno } from "./Cuaderno/Cuaderno";
 import { Album } from "./Album/Album";
 import { DURACION_INTRO, IntroRadio } from "./Intro/IntroRadio";
 import { Regreso, RG } from "./Regreso/Regreso";
+import { RegresoFuturo, RF } from "./Regreso/RegresoFuturo";
 import { PresentacionTV, PT } from "./Presentacion/PresentacionTV";
 import { CierreTV, CT } from "./Presentacion/CierreTV";
 import { CorteTV, KT } from "./Presentacion/CorteTV";
@@ -29,6 +30,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="CierreTV" component={CierreTV} durationInFrames={CT.total} fps={30} width={1920} height={1080} />
       <Composition id="PresentacionTV" component={PresentacionTV} durationInFrames={PT.total} fps={30} width={1920} height={1080} />
       <Composition id="RegresoTV" component={Regreso} durationInFrames={RG.total} fps={30} width={1920} height={1080} />
+      <Composition id="RegresoFuturo" component={RegresoFuturo} durationInFrames={RF.total} fps={30} width={1920} height={1080} />
       <Composition id="IntroRadio" component={IntroRadio} durationInFrames={DURACION_INTRO} fps={30} width={1920} height={1080} />
       <Composition id="RecursosAlbum" component={Recursos} durationInFrames={TOTAL_RECURSOS} fps={30} width={400} height={400} />
       <Composition id="FondoHoja" component={FondoHoja} durationInFrames={2} fps={30} width={1920} height={1080} />
