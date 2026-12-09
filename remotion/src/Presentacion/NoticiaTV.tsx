@@ -189,37 +189,38 @@ const Contenido: React.FC = () => {
   );
 };
 
-export const NoticiaTV: React.FC = () => {
+/** El televisor del aula con la noticia en pantalla (lienzo 1920x1080, sin cámara) */
+export const EscenaTV: React.FC = () => {
   const frame = useCurrentFrame();
-  // la cámara se acerca al televisor para que se lea la invitación
-  const camara = interpolate(frame, [0, NT.noticia, NT.noticia + 60, NT.total], [1, 1.05, 1.2, 1.24], { ...clamp, easing: Easing.inOut(Easing.quad) });
   const resplandor = frame >= NT.enciende ? 0.32 : 0;
-
   return (
-    <AbsoluteFill style={{ background: "black" }}>
-      <AbsoluteFill style={{ transform: `scale(${camara})`, transformOrigin: `${(P.x + P.w / 2) / 19.2}% ${(P.y + P.h / 2) / 10.8}%` }}>
-        <Img src={f("tele.jpg")} style={{ width: 1920, height: 1080 }} />
-        <div style={{ position: "absolute", left: P.x, top: P.y, width: P.w, height: P.h, borderRadius: P.r, overflow: "hidden" }}>
-          <Contenido />
-          {frame >= NT.enciende ? <VHS intensidad={frame < NT.noticia ? 0.55 : 0.35} /> : null}
-          <AbsoluteFill style={{ boxShadow: "inset 0 0 90px 30px rgba(0,0,0,0.55)", borderRadius: P.r }} />
-          <AbsoluteFill style={{ background: "linear-gradient(125deg, rgba(255,255,255,0.10) 0%, transparent 28%, transparent 70%, rgba(255,255,255,0.05) 100%)" }} />
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            left: P.x,
-            top: P.y,
-            width: P.w,
-            height: P.h,
-            borderRadius: P.r,
-            boxShadow: `0 0 120px 30px rgba(180,200,255,${resplandor * (0.8 + 0.2 * Math.sin(frame / 3))})`,
-            pointerEvents: "none",
-          }}
-        />
-      </AbsoluteFill>
+    <AbsoluteFill>
+      <Img src={f("tele.jpg")} style={{ width: 1920, height: 1080 }} />
+      <div style={{ position: "absolute", left: P.x, top: P.y, width: P.w, height: P.h, borderRadius: P.r, overflow: "hidden" }}>
+        <Contenido />
+        {frame >= NT.enciende ? <VHS intensidad={frame < NT.noticia ? 0.55 : 0.35} /> : null}
+        <AbsoluteFill style={{ boxShadow: "inset 0 0 90px 30px rgba(0,0,0,0.55)", borderRadius: P.r }} />
+        <AbsoluteFill style={{ background: "linear-gradient(125deg, rgba(255,255,255,0.10) 0%, transparent 28%, transparent 70%, rgba(255,255,255,0.05) 100%)" }} />
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: P.x,
+          top: P.y,
+          width: P.w,
+          height: P.h,
+          borderRadius: P.r,
+          boxShadow: `0 0 120px 30px rgba(180,200,255,${resplandor * (0.8 + 0.2 * Math.sin(frame / 3))})`,
+          pointerEvents: "none",
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
 
-      {/* ───── Sonido ───── */}
+/** Sonido del noticiero; fin = último frame del video */
+export const SonidoNoticia: React.FC<{ fin: number }> = ({ fin }) => (
+  <>
       <Sequence from={NT.enciende - 2} durationInFrames={30}>
         <Audio src={f("encendido.wav")} volume={0.7} />
       </Sequence>
@@ -235,8 +236,8 @@ export const NoticiaTV: React.FC = () => {
       <Sequence from={NT.noticia - 3} durationInFrames={8}>
         <Audio src={f("estatica.wav")} volume={0.25} />
       </Sequence>
-      <Sequence from={NT.noticia + 10} durationInFrames={NT.total - NT.noticia - 10}>
-        <Audio src={f("cortina.wav")} volume={(fr) => interpolate(fr, [0, 20, 280, 320], [0, 0.45, 0.45, 0], clamp)} loop />
+      <Sequence from={NT.noticia + 10} durationInFrames={fin - NT.noticia - 10}>
+        <Audio src={f("cortina.wav")} volume={(fr) => interpolate(fr, [0, 20, fin - NT.noticia - 60, fin - NT.noticia - 10], [0, 0.45, 0.45, 0], clamp)} loop />
       </Sequence>
       {[
         [24, 25],
@@ -249,6 +250,19 @@ export const NoticiaTV: React.FC = () => {
           </Sequence>
         )),
       )}
+  </>
+);
+
+export const NoticiaTV: React.FC = () => {
+  const frame = useCurrentFrame();
+  // la cámara se acerca al televisor para que se lea la invitación
+  const camara = interpolate(frame, [0, NT.noticia, NT.noticia + 60, NT.total], [1, 1.05, 1.2, 1.24], { ...clamp, easing: Easing.inOut(Easing.quad) });
+  return (
+    <AbsoluteFill style={{ background: "black" }}>
+      <AbsoluteFill style={{ transform: `scale(${camara})`, transformOrigin: `${(P.x + P.w / 2) / 19.2}% ${(P.y + P.h / 2) / 10.8}%` }}>
+        <EscenaTV />
+      </AbsoluteFill>
+      <SonidoNoticia fin={NT.total} />
     </AbsoluteFill>
   );
 };
