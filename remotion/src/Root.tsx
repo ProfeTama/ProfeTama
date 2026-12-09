@@ -10,6 +10,7 @@ import { RegresoFuturo, RF } from "./Regreso/RegresoFuturo";
 import { PresentacionTV, PT } from "./Presentacion/PresentacionTV";
 import { CierreTV, CT } from "./Presentacion/CierreTV";
 import { CorteTV, KT } from "./Presentacion/CorteTV";
+import { NoticiaTV, NT } from "./Presentacion/NoticiaTV";
 import { FondoHoja, FondoTapa, Recursos, TOTAL_RECURSOS } from "./Album/Recursos";
 import { ALBUM_POR_DEFECTO, armarAlbum } from "./Album/config";
 import { armarPaginas, CUADERNO_POR_DEFECTO } from "./Cuaderno/config";
@@ -27,6 +28,7 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={PROPS_POR_DEFECTO}
       />
       <Composition id="CorteTV" component={CorteTV} durationInFrames={KT.total} fps={30} width={1920} height={1080} />
+      <Composition id="NoticiaTV" component={NoticiaTV} durationInFrames={NT.total} fps={30} width={1920} height={1080} />
       <Composition id="CierreTV" component={CierreTV} durationInFrames={CT.total} fps={30} width={1920} height={1080} />
       <Composition id="PresentacionTV" component={PresentacionTV} durationInFrames={PT.total} fps={30} width={1920} height={1080} />
       <Composition id="RegresoTV" component={Regreso} durationInFrames={RG.total} fps={30} width={1920} height={1080} />
