@@ -34,3 +34,9 @@ En la app: **Importar datos** y elegí ese archivo.
 Reemplazá `src/cuaderno.html` por el HTML nuevo y subí el cambio: GitHub compila
 un APK nuevo, que se instala encima del anterior sin perder datos (siempre que esté
 configurado el secreto `ANDROID_KEYSTORE_B64`).
+
+## Versión iPhone (app web instalable)
+
+`npm run build:iphone` arma la carpeta `docs/` del repositorio, que se publica con
+GitHub Pages. En el iPhone: abrir el enlace en **Safari** → **Compartir** →
+**Agregar a pantalla de inicio**. Funciona sin internet y guarda los datos en el iPhone.

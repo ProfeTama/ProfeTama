@@ -5,7 +5,8 @@
   "description": "Cuaderno Docente empaquetado como app Android (Capacitor)",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
-    "sync": "npm run build:web && npx cap sync android"
+    "sync": "npm run build:web && npx cap sync android",
+    "build:iphone": "node scripts/build-pwa.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
