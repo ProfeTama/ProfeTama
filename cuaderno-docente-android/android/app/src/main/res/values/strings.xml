@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cuaderno Docente</string>
+    <string name="title_activity_main">Cuaderno Docente</string>
+    <string name="package_name">ar.profetama.cuadernodocente</string>
+    <string name="custom_url_scheme">ar.profetama.cuadernodocente</string>
+</resources>

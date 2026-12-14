@@ -1,0 +1,85 @@
+name: Cuaderno Docente – APK Android
+
+on:
+  push:
+    paths:
+      - 'cuaderno-docente-android/**'
+      - '.github/workflows/cuaderno-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cuaderno-docente-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cuaderno-docente-android/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Armar la app web offline y copiarla a Android
+        run: |
+          npm run build:web
+          npx cap sync android
+
+      - name: Preparar llave de firma
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cuaderno.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/cuaderno.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=cuadernodocente" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=cuadernodocente" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=cuaderno" >> "$GITHUB_ENV"
+            echo "BUILD_TASK=assembleRelease" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE_B64: se genera un APK de prueba (debug). Las actualizaciones futuras pedirán desinstalar."
+            echo "BUILD_TASK=assembleDebug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        working-directory: cuaderno-docente-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon "$BUILD_TASK"
+          mkdir -p ../dist
+          cp $(find app/build/outputs/apk -name '*.apk' | head -1) ../dist/CuadernoDocente.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CuadernoDocente-apk
+          path: cuaderno-docente-android/dist/CuadernoDocente.apk
+
+      - name: Publicar en Releases (descarga directa desde el celular)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cuaderno-v1.0.${{ github.run_number }}
+          name: Cuaderno Docente 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Descargá **CuadernoDocente.apk** desde el celular Android y abrilo para instalar.
+            (Si Android lo pide, permití "instalar apps de origen desconocido" para el navegador o Archivos.)
+          files: cuaderno-docente-android/dist/CuadernoDocente.apk

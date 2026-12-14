@@ -1,0 +1,8 @@
+{
+  "appId": "ar.profetama.cuadernodocente",
+  "appName": "Cuaderno Docente",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}
