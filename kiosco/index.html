@@ -86,7 +86,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 #modal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto;margin:0}
 #aviso{display:none;background:var(--org);color:#fff;padding:10px 16px;font-weight:600}
 .anul{text-decoration:line-through;color:var(--mut)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bars div{grid-template-columns:6em minmax(0,1fr) 6em}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bars div{grid-template-columns:6em minmax(0,1fr) 6em}nav a{padding:10px 11px;font-size:15px}.kpis b{font-size:20px}}
 @media(prefers-reduced-motion:no-preference){.prod{transition:border-color .15s}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -104,7 +104,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
   </div>
   <nav>
     <a href="#vender" data-v="vender">Vender</a>
-    <a href="#caja" data-v="caja">Caja y arqueo</a>
+    <a href="#caja" data-v="caja">Caja</a>
     <a href="#mercaderia" data-v="mercaderia">Mercadería</a>
     <a href="#historial" data-v="historial">Historial</a>
   </nav>
@@ -463,7 +463,7 @@ function renderHist(){
   for(const x of l){const o=pg[x.grupo]||(pg[x.grupo]={v:0,n:0,d:0,f:0,s:0});o.v+=num(x.resumen&&x.resumen.total);o.n++;const df=num(x.cierre&&x.cierre.diferencia);o.d+=df;if(df<0)o.f++;if(df>0)o.s++}
   const mx=Math.max(1,...Object.values(pg).map(o=>o.v));
   $('#hBars').innerHTML=Object.entries(pg).map(([g,o])=>`<div><b>${esc(g)}</b><i style="width:${(o.v/mx*100).toFixed(1)}%"></i><span>${m(o.v)}</span></div>`).join('');
-  $('#hDif').innerHTML=`<table class="stack"><thead><tr><th>Grupo</th><th class="n">Turnos</th><th class="n">Con faltante</th><th class="n">Con sobrante</th><th class="n">Neto</th></tr></thead><tbody>${Object.entries(pg).map(([g,o])=>`<tr><td>${esc(g)}</td><td class="n">${o.n}</td><td class="n ${o.f?'bad':''}">${o.f}</td><td class="n">${o.s}</td><td class="n ${o.d<0?'bad':o.d>0?'warn':'ok'}">${o.d?sg(o.d):'$ 0'}</td></tr>`).join('')}</tbody></table>`;
+  $('#hDif').innerHTML=`<table><thead><tr><th>Grupo</th><th class="n">Turnos</th><th class="n">Faltó</th><th class="n">Sobró</th><th class="n">Neto</th></tr></thead><tbody>${Object.entries(pg).map(([g,o])=>`<tr><td>${esc(g)}</td><td class="n">${o.n}</td><td class="n ${o.f?'bad':''}">${o.f}</td><td class="n">${o.s}</td><td class="n ${o.d<0?'bad':o.d>0?'warn':'ok'}">${o.d?sg(o.d):'$ 0'}</td></tr>`).join('')}</tbody></table>`;
   $('#tHist tbody').innerHTML=l.length?l.map(x=>{const c=x.cierre||{},r=x.resumen||{},df=num(c.diferencia);
     return `<tr><td>${fTxt(x.fecha)}<br><small class="mut">${hora(x.abierto)}–${c.at?hora(c.at):''}</small></td><td>${esc(x.grupo)}</td><td>${esc(x.responsables)}</td><td class="n">${m(r.total)}</td><td class="n">${m(c.contado)}</td><td class="n ${df<0?'bad':df>0?'warn':'ok'}">${df?sg(df):'Justo'}</td><td><button class="sm" data-det="${esc(x.id)}">Detalle</button></td></tr>`}).join(''):'<tr><td colspan="7" class="mut">No hay turnos cerrados en este período.</td></tr>';
   const dias={};for(const x of l)dias[x.fecha]=(dias[x.fecha]||0)+num(x.resumen&&x.resumen.total);
