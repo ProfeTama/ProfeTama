@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosco de la pileta</title>
+<meta name="claude:search" content="Sistema de punto de venta para un kiosco atendido por turnos de distintos grupos: se registran ventas, se abre y cierra la caja con arqueo por billetes, y se controla el stock de mercadería. Tiene historial por turno y por grupo, con faltantes y sobrantes. Se parece a una caja registradora simple con control de inventario.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f9fd,#0b1726);--card:light-dark(#fff,#12243a);--ink:light-dark(#10223a,#e8f1fa);--mut:light-dark(#5a6b80,#9fb3c8);--line:light-dark(#d6e4f0,#22384f);--sky:#4fb3e8;--deep:light-dark(#1f7fb8,#4fb3e8);--org:#ff7a1a;--ok:light-dark(#127a4a,#4fd39a);--bad:light-dark(#c4321c,#ff8a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0}
+h2{font-size:24px;margin-bottom:12px}h3{font-size:18px;margin-bottom:8px}
+.scroll{overflow-x:auto}
+header{background:var(--sky);color:#10223a;padding:18px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,6vw,46px);font-weight:700}
+#estado{font-weight:600;margin-top:4px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 22px}
+.kpis div{display:flex;flex-direction:column}
+.kpis small{font-size:13px;opacity:.8}
+.kpis b{font:700 24px Outfit,sans-serif}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav a{flex:none;padding:12px 18px;border-radius:12px 12px 0 0;color:#10223a;text-decoration:none;font-weight:600;min-height:44px}
+nav a.on{background:var(--bg);color:var(--ink)}
+main{padding:20px 16px 60px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.prod{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-height:92px}
+.prod:hover{border-color:var(--sky)}
+.prod b{font-weight:600;line-height:1.2}
+.prod span{font:700 18px Outfit,sans-serif;color:var(--deep);margin-top:auto}
+.prod small{font-size:13px;color:var(--mut)}
+.prod.low small{color:var(--org);font-weight:600}
+.prod.agot{opacity:.55}
+.cat{grid-column:1/-1;font-size:13px;color:var(--mut);font-weight:600;margin-top:6px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--org);border-color:var(--org);color:#fff}
+button.blue{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0b1726)}
+button.sm{min-height:36px;padding:6px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+label input,label select,label textarea{margin-top:4px;color:var(--ink)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{min-height:40px;width:40px;padding:0}
+.total{display:flex;justify-content:space-between;font:700 28px Outfit,sans-serif;margin:12px 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.seg button.on{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0b1726)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--bg);border-radius:12px;padding:12px}
+.stat small{display:block;color:var(--mut);font-size:13px}
+.stat b{font:700 22px Outfit,sans-serif}
+.stat.hi{background:var(--sky);color:#10223a}.stat.hi small{color:#10223a}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--org);font-weight:600}
+.mut{color:var(--mut)}
+.den{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.den label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;background:var(--bg);padding:6px 8px;border-radius:10px;font-weight:600;color:var(--ink)}
+.den input{margin:0;text-align:right}
+.big{font:700 30px Outfit,sans-serif}
+.empty{padding:28px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px;grid-column:1/-1}
+.bars div{display:grid;grid-template-columns:8em minmax(0,1fr) 7em;gap:8px;align-items:center;margin:6px 0;font-size:15px}
+.bars i{display:block;height:18px;background:var(--sky);border-radius:4px}
+.bars span{text-align:right;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;background:var(--bg);border:1px solid var(--line)}
+.pill.abierto{background:var(--org);border-color:var(--org);color:#fff}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;display:none;z-index:20;max-width:90vw}
+#toast.err{background:var(--bad);color:#fff}
+#modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+#modal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto;margin:0}
+#aviso{display:none;background:var(--org);color:#fff;padding:10px 16px;font-weight:600}
+.anul{text-decoration:line-through;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bars div{grid-template-columns:6em minmax(0,1fr) 6em}}
+@media(prefers-reduced-motion:no-preference){.prod{transition:border-color .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="aviso"></div>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>Kiosco de la pileta</h1><div id="estado">Conectando…</div></div>
+    <div class="kpis">
+      <div><small>Vendido en el turno</small><b id="kTurno">$ 0</b></div>
+      <div><small>Efectivo que debería haber</small><b id="kCaja">$ 0</b></div>
+      <div><small>Vendido hoy</small><b id="kHoy">$ 0</b></div>
+    </div>
+  </div>
+  <nav>
+    <a href="#vender" data-v="vender">Vender</a>
+    <a href="#caja" data-v="caja">Caja y arqueo</a>
+    <a href="#mercaderia" data-v="mercaderia">Mercadería</a>
+    <a href="#historial" data-v="historial">Historial</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<!-- VENDER -->
+<section id="vender">
+  <div class="grid2">
+    <div>
+      <input id="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto" style="margin-bottom:12px">
+      <div class="prods" id="prods"></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Venta actual</h2>
+        <div id="ticket"></div>
+        <div class="total"><span>Total</span><span id="tTotal">$ 0</span></div>
+        <div class="seg"><button data-medio="efectivo" class="on">Efectivo</button><button data-medio="transferencia">Transferencia / QR</button></div>
+        <div id="pagaBox"><label>Paga con<input id="paga" type="number" inputmode="numeric" min="0" placeholder="Ej: 5000"></label><p id="vuelto" class="mut" style="margin:6px 0 0"></p></div>
+        <div class="row" style="margin-top:12px"><button class="pri" id="cobrar" style="flex:1">Cobrar</button><button id="limpiar">Vaciar</button></div>
+      </div>
+      <div class="card">
+        <h3>Últimas ventas del turno</h3>
+        <div id="ultimas" class="mut">Sin ventas todavía.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CAJA -->
+<section id="caja">
+  <div id="cajaCerrada">
+    <div class="card">
+      <h2>Abrir turno</h2>
+      <p class="mut" style="margin-top:0">Antes de empezar, contá el dinero que reciben en la caja (el fondo para dar vuelto) y anotalo acá.</p>
+      <form id="fAbrir" class="form">
+        <label>Grupo<select id="aGrupo"></select></label>
+        <label>Quiénes atienden<input id="aResp" required placeholder="Nombres"></label>
+        <label>Fondo inicial contado<input id="aFondo" type="number" inputmode="numeric" min="0" required></label>
+        <button class="pri" type="submit">Abrir turno</button>
+      </form>
+      <p id="sugFondo" class="mut" style="margin-bottom:0"></p>
+    </div>
+  </div>
+  <div id="cajaAbierta" style="display:none">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 id="tTitulo" style="margin:0"></h2><span class="pill abierto">Turno abierto</span></div>
+      <p id="tSub" class="mut"></p>
+      <div class="stats" id="tStats"></div>
+    </div>
+    <div class="card">
+      <h3>Gastos, retiros e ingresos de caja</h3>
+      <p class="mut" style="margin-top:0">Todo lo que entra o sale de la caja y no es una venta: compra de hielo, pago a un proveedor, dinero que retira la tesorera, cambio que les traen…</p>
+      <form id="fMov" class="form">
+        <label>Tipo<select id="mTipo"><option value="gasto">Gasto (sale plata)</option><option value="retiro">Retiro a tesorería (sale plata)</option><option value="ingreso">Ingreso / cambio (entra plata)</option></select></label>
+        <label>Monto<input id="mMonto" type="number" inputmode="numeric" min="1" required></label>
+        <label>Detalle<input id="mDet" required placeholder="Ej: bolsa de hielo"></label>
+        <button class="blue" type="submit">Registrar</button>
+      </form>
+      <div id="movs" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Arqueo y cierre del turno</h2>
+      <h3>1. Contá el efectivo</h3>
+      <div class="den" id="den"></div>
+      <label style="max-width:240px;margin-top:8px">Monedas (total)<input id="monedas" type="number" inputmode="numeric" min="0" value=""></label>
+      <div class="stats" style="margin-top:12px">
+        <div class="stat"><small>Contado</small><b id="aCont">$ 0</b></div>
+        <div class="stat"><small>Debería haber</small><b id="aEsp">$ 0</b></div>
+        <div class="stat hi"><small>Diferencia</small><b id="aDif">$ 0</b></div>
+      </div>
+      <h3 style="margin-top:20px">2. Contá la mercadería</h3>
+      <p class="mut" style="margin-top:0">Escribí cuántas unidades hay de cada producto. Si dejás un casillero vacío, ese producto no se controla.</p>
+      <div class="scroll"><table class="stack" id="conteo"><thead><tr><th>Producto</th><th class="n">Según sistema</th><th class="n">Contado</th><th class="n">Diferencia</th></tr></thead><tbody></tbody></table></div>
+      <h3 style="margin-top:20px">3. Entrega</h3>
+      <div class="form">
+        <label>Fondo que queda en la caja para el próximo grupo<input id="fDej" type="number" inputmode="numeric" min="0"></label>
+        <div class="stat"><small>Se entrega a tesorería</small><b id="aEnt">$ 0</b></div>
+      </div>
+      <label style="margin-top:12px">Observaciones<textarea id="obs" rows="2" placeholder="Ej: se rompió una botella, faltó cambio…"></textarea></label>
+      <button class="pri" id="cerrar" style="margin-top:14px;width:100%">Cerrar turno</button>
+    </div>
+  </div>
+</section>
+
+<!-- MERCADERIA -->
+<section id="mercaderia">
+  <div class="grid2">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Productos y stock</h2><span id="stockVal" class="mut"></span></div>
+      <div class="scroll" style="margin-top:10px"><table class="stack" id="tProd"><thead><tr><th>Producto</th><th class="n">Precio</th><th class="n">Stock</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Ingreso de mercadería</h3>
+        <form id="fIng" class="form">
+          <label>Producto<select id="iProd" required></select></label>
+          <label>Cantidad<input id="iCant" type="number" inputmode="numeric" min="1" required></label>
+          <label>Costo total (opcional)<input id="iCosto" type="number" inputmode="numeric" min="0"></label>
+          <label>Proveedor / nota<input id="iNota"></label>
+          <button class="blue" type="submit">Sumar al stock</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3 id="pfTit">Nuevo producto</h3>
+        <form id="fProd" class="form">
+          <input type="hidden" id="pId">
+          <label>Nombre<input id="pNom" required></label>
+          <label>Categoría<input id="pCat" list="cats" placeholder="Bebidas, Golosinas…"></label>
+          <label>Precio de venta<input id="pPre" type="number" inputmode="numeric" min="0" required></label>
+          <label>Costo unitario<input id="pCos" type="number" inputmode="numeric" min="0"></label>
+          <label id="pStockL">Stock inicial<input id="pStock" type="number" inputmode="numeric" value="0"></label>
+          <label>Avisar cuando queden<input id="pMin" type="number" inputmode="numeric" min="0" value="5"></label>
+          <div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pCancel" style="display:none">Cancelar</button></div>
+        </form>
+        <datalist id="cats"></datalist>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Movimientos de stock recientes</h3>
+    <div class="scroll"><table class="stack" id="tMov"><thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="n">Cantidad</th><th>Detalle</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- HISTORIAL -->
+<section id="historial">
+  <div class="card">
+    <div class="form">
+      <label>Desde<input type="date" id="hDesde"></label>
+      <label>Hasta<input type="date" id="hHasta"></label>
+      <label>Grupo<select id="hGrupo"><option value="">Todos</option></select></label>
+      <button id="csv">Descargar CSV</button>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Ventas por grupo</h3><div class="bars" id="hBars"></div></div>
+    <div class="card"><h3>Diferencias de caja por grupo</h3><div id="hDif"></div></div>
+  </div>
+  <div class="card"><h3>Turnos</h3><div class="scroll"><table class="stack" id="tHist"><thead><tr><th>Fecha</th><th>Grupo</th><th>Atendieron</th><th class="n">Ventas</th><th class="n">Contado</th><th class="n">Diferencia</th><th></th></tr></thead><tbody></tbody></table></div></div>
+  <div class="card"><h3>Total por día</h3><div class="bars" id="hDias"></div></div>
+  <div class="card">
+    <h3>Nombres de los grupos</h3>
+    <form id="fGrupos" class="form"></form>
+  </div>
+</section>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true"><div class="card" id="mBody"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0});
+const m=n=>NF.format(Math.round(+n||0));
+const sg=n=>(n>0?'+':'')+m(n);
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const hora=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+const fTxt=f=>{const p=String(f||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(f||'')};
+const fhTxt=t=>new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const DEN=[20000,10000,2000,1000,500,200,100,50,20,10];
+const GDEF=['Grupo 1','Grupo 2','Grupo 3','Grupo 4'];
+
+let db=null,prods={},grupos=GDEF.slice(),hist=[],turno=null,ventas=[],movs=[],smov=[],ticket={},medio='efectivo',unV=null,unM=null,curT=null,busy=false;
+
+function toast(t,err){const e=$('#toast');e.textContent=t;e.className=err?'err':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',err?6000:2500)}
+function errMsg(e){const c=e&&e.code;if(c==='invalid_argument')return 'No se pudo guardar: puede que tu usuario no tenga permiso para escribir.';if(c==='quota_exceeded')return 'Se llenó el espacio de la base de datos.';return 'No se pudo guardar. Revisá la conexión y probá de nuevo.'}
+function modal(html){$('#mBody').innerHTML=html;$('#modal').style.display='flex';const f=$('#mBody input,#mBody button');f&&f.focus()}
+function closeModal(){$('#modal').style.display='none'}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.close!==undefined)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+function aviso(t){const a=$('#aviso');a.textContent=t||'';a.style.display=t?'block':'none'}
+
+/* ---------- navegación ---------- */
+const VIEWS=['vender','caja','mercaderia','historial'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'vender';for(const s of VIEWS){$('#'+s).classList.toggle('on',s===v)}document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
+addEventListener('hashchange',route);route();
+
+/* ---------- cálculos ---------- */
+function resumen(){
+  const r={ventasEf:0,ventasTr:0,total:0,cant:0,anuladas:0,gastos:0,retiros:0,ingresos:0,porProd:{}};
+  for(const v of ventas){if(v.anulada){r.anuladas++;continue}r.cant++;r.total+=num(v.total);if(v.medio==='efectivo')r.ventasEf+=num(v.total);else r.ventasTr+=num(v.total);
+    for(const i of v.items||[]){const k=i.nombre||i.id;const p=r.porProd[k]||(r.porProd[k]={cant:0,monto:0});p.cant+=num(i.cant);p.monto+=num(i.cant)*num(i.precio)}}
+  for(const x of movs){if(x.tipo==='gasto')r.gastos+=num(x.monto);else if(x.tipo==='retiro')r.retiros+=num(x.monto);else r.ingresos+=num(x.monto)}
+  return r}
+const esperado=r=>num(turno&&turno.fondoInicial)+r.ventasEf+r.ingresos-r.gastos-r.retiros;
+const listaProds=()=>Object.values(prods).filter(p=>p.activo!==false).sort((a,b)=>String(a.cat||'').localeCompare(b.cat||'')||String(a.nombre).localeCompare(b.nombre));
+
+/* ---------- encabezado ---------- */
+function renderTop(){
+  const r=resumen();
+  $('#estado').textContent=turno?`Turno abierto: ${turno.grupo} · desde las ${hora(turno.abierto)}`:'No hay turno abierto';
+  $('#kTurno').textContent=m(turno?r.total:0);
+  $('#kCaja').textContent=m(turno?esperado(r):0);
+  const h=hoy();let t=0;for(const x of hist){if(x.fecha===h&&x.estado==='cerrado')t+=num(x.resumen&&x.resumen.total)}
+  if(turno&&turno.fecha===h)t+=r.total;
+  $('#kHoy').textContent=m(t)}
+
+/* ---------- vender ---------- */
+function renderPOS(){
+  const q=$('#buscar').value.trim().toLowerCase();
+  const el=$('#prods');
+  if(!db){el.innerHTML='<div class="empty">Esperando la conexión con la base de datos…</div>';return}
+  const list=listaProds().filter(p=>!q||String(p.nombre).toLowerCase().includes(q));
+  if(!turno){el.innerHTML='<div class="empty">Para vender, primero abrí un turno en <a href="#caja">Caja y arqueo</a>.</div>'}
+  else if(!Object.keys(prods).length){el.innerHTML='<div class="empty">Todavía no hay productos. Cargalos en <a href="#mercaderia">Mercadería</a>.</div>'}
+  else{let cat=null,h='';for(const p of list){if(!q&&(p.cat||'')!==cat){cat=p.cat||'';if(cat)h+=`<div class="cat">${esc(cat)}</div>`}
+      const st=num(p.stock),cls=st<=0?'agot':st<=num(p.minimo)?'low':'';
+      h+=`<button class="prod ${cls}" data-add="${esc(p.id)}"><b>${esc(p.nombre)}</b><span>${m(p.precio)}</span><small>${st<=0?'Sin stock':'Quedan '+st}</small></button>`}
+    el.innerHTML=h||'<div class="empty">Ningún producto coincide.</div>'}
+  renderTicket()}
+function tTotal(){let t=0;for(const[id,c]of Object.entries(ticket)){if(prods[id])t+=num(prods[id].precio)*c}return t}
+function renderTicket(){
+  const rows=Object.entries(ticket).filter(([id,c])=>c>0&&prods[id]);
+  $('#ticket').innerHTML=rows.length?rows.map(([id,c])=>{const p=prods[id];return `<div class="tk"><span>${esc(p.nombre)}<br><small class="mut">${m(p.precio)} c/u</small></span><span class="qty"><button data-dec="${esc(id)}" aria-label="Quitar uno">−</button><b>${c}</b><button data-inc="${esc(id)}" aria-label="Agregar uno">+</button></span><b>${m(num(p.precio)*c)}</b></div>`}).join(''):'<p class="mut">Tocá los productos para agregarlos.</p>';
+  const t=tTotal();$('#tTotal').textContent=m(t);
+  document.querySelectorAll('[data-medio]').forEach(b=>b.classList.toggle('on',b.dataset.medio===medio));
+  $('#pagaBox').style.display=medio==='efectivo'?'block':'none';
+  const paga=num($('#paga').value);
+  $('#vuelto').innerHTML=paga&&t?(paga>=t?`Vuelto: <b class="ok">${m(paga-t)}</b>`:`<span class="bad">Faltan ${m(t-paga)}</span>`):'';
+  $('#cobrar').disabled=!rows.length||!turno||busy}
+$('#prods').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;const id=b.dataset.add;ticket[id]=(ticket[id]||0)+1;renderTicket()});
+$('#ticket').addEventListener('click',e=>{const i=e.target.closest('[data-inc]'),d=e.target.closest('[data-dec]');if(i)ticket[i.dataset.inc]++;if(d){const k=d.dataset.dec;ticket[k]--;if(ticket[k]<=0)delete ticket[k]}renderTicket()});
+document.querySelectorAll('[data-medio]').forEach(b=>b.addEventListener('click',()=>{medio=b.dataset.medio;renderTicket()}));
+$('#paga').addEventListener('input',renderTicket);
+$('#buscar').addEventListener('input',renderPOS);
+$('#limpiar').addEventListener('click',()=>{ticket={};$('#paga').value='';renderTicket()});
+$('#cobrar').addEventListener('click',async()=>{
+  if(!turno||busy)return;
+  const items=Object.entries(ticket).filter(([id,c])=>c>0&&prods[id]).map(([id,c])=>({id,nombre:prods[id].nombre,precio:num(prods[id].precio),cant:c}));
+  if(!items.length)return;
+  const total=items.reduce((s,i)=>s+i.precio*i.cant,0);
+  busy=true;renderTicket();
+  try{
+    await db.collection('turnos/'+turno.id+'/ventas').add({items,total,medio,at:Date.now(),grupo:turno.grupo,fecha:turno.fecha,anulada:false});
+    for(const i of items){await db.doc('productos/'+i.id).update({stock:num(prods[i.id].stock)-i.cant})}
+    ticket={};$('#paga').value='';toast('Venta registrada: '+m(total));
+  }catch(e){toast(errMsg(e),true)}
+  busy=false;renderPOS()});
+function renderUltimas(){
+  const l=[...ventas].sort((a,b)=>b.at-a.at).slice(0,15);
+  $('#ultimas').innerHTML=l.length?l.map(v=>`<div class="tk"><span class="${v.anulada?'anul':''}">${hora(v.at)} · ${esc((v.items||[]).map(i=>i.cant+' '+i.nombre).join(', '))}<br><small class="mut">${v.medio==='efectivo'?'Efectivo':'Transferencia'}${v.anulada?' · ANULADA: '+esc(v.motivo):''}</small></span><b class="${v.anulada?'anul':''}">${m(v.total)}</b>${v.anulada?'<span></span>':`<button class="sm" data-anular="${esc(v.id)}">Anular</button>`}</div>`).join(''):'Sin ventas todavía.'}
+$('#ultimas').addEventListener('click',e=>{const b=e.target.closest('[data-anular]');if(!b)return;const v=ventas.find(x=>x.id===b.dataset.anular);if(!v)return;
+  modal(`<h3>Anular venta de ${m(v.total)}</h3><p class="mut">La mercadería vuelve al stock. Queda registrado quién y por qué.</p><label>Motivo<input id="motAn" placeholder="Ej: se cobró de más"></label><div class="row" style="margin-top:12px"><button class="pri" id="okAn">Anular venta</button><button data-close>Cancelar</button></div>`);
+  $('#okAn').onclick=async()=>{const mot=$('#motAn').value.trim();if(!mot){$('#motAn').focus();return}closeModal();
+    try{await db.doc('turnos/'+turno.id+'/ventas/'+v.id).update({anulada:true,motivo:mot,anuladaAt:Date.now()});
+      for(const i of v.items||[]){if(prods[i.id])await db.doc('productos/'+i.id).update({stock:num(prods[i.id].stock)+num(i.cant)})}
+      toast('Venta anulada')}catch(er){toast(errMsg(er),true)}}});
+
+/* ---------- caja ---------- */
+function ultimoCerrado(){return hist.find(x=>x.estado==='cerrado')}
+function renderGrupoSelects(){
+  const opts=grupos.map(g=>`<option>${esc(g)}</option>`).join('');
+  const a=$('#aGrupo'),v=a.value;a.innerHTML=opts;if(grupos.includes(v))a.value=v;
+  const h=$('#hGrupo'),hv=h.value;h.innerHTML='<option value="">Todos</option>'+opts;h.value=grupos.includes(hv)?hv:'';
+  if(!document.activeElement||!$('#fGrupos').contains(document.activeElement))
+    $('#fGrupos').innerHTML=grupos.map((g,i)=>`<label>Grupo ${i+1}<input data-g="${i}" value="${esc(g)}"></label>`).join('')+'<button class="blue" type="submit">Guardar nombres</button>'}
+function renderCaja(){
+  $('#cajaCerrada').style.display=turno?'none':'block';
+  $('#cajaAbierta').style.display=turno?'block':'none';
+  if(!turno){const u=ultimoCerrado();
+    $('#sugFondo').innerHTML=u&&u.cierre?`El último turno (${esc(u.grupo)}, ${fTxt(u.fecha)}) dejó <b>${m(u.cierre.fondoDejado)}</b> de fondo. Si cuentan otra cosa, anoten lo que cuentan y avisen.`:'';
+    if(u&&u.cierre&&!$('#aFondo').value&&document.activeElement!==$('#aFondo'))$('#aFondo').placeholder=String(u.cierre.fondoDejado);
+    return}
+  if(curT!==turno.id){curT=turno.id;armarArqueo()}
+  const r=resumen();
+  $('#tTitulo').textContent=turno.grupo+' · '+fTxt(turno.fecha);
+  $('#tSub').textContent=`Atienden: ${turno.responsables} · Abrieron a las ${hora(turno.abierto)} · ${r.cant} ventas${r.anuladas?' · '+r.anuladas+' anuladas':''}`;
+  const S=[['Fondo inicial',turno.fondoInicial],['Ventas en efectivo',r.ventasEf],['Ventas por transferencia',r.ventasTr],['Gastos',-r.gastos],['Retiros a tesorería',-r.retiros],['Ingresos / cambio',r.ingresos]];
+  $('#tStats').innerHTML=S.map(([k,v])=>`<div class="stat"><small>${k}</small><b>${m(v)}</b></div>`).join('')+`<div class="stat hi"><small>Efectivo que debería haber</small><b>${m(esperado(r))}</b></div>`;
+  const ml=[...movs].sort((a,b)=>b.at-a.at);
+  $('#movs').innerHTML=ml.length?`<table class="stack"><thead><tr><th>Hora</th><th>Tipo</th><th>Detalle</th><th class="n">Monto</th><th></th></tr></thead><tbody>${ml.map(x=>`<tr><td>${hora(x.at)}</td><td>${{gasto:'Gasto',retiro:'Retiro',ingreso:'Ingreso'}[x.tipo]||esc(x.tipo)}</td><td>${esc(x.detalle)}</td><td class="n ${x.tipo==='ingreso'?'ok':'bad'}">${x.tipo==='ingreso'?'+':'−'}${m(x.monto)}</td><td><button class="sm" data-delmov="${esc(x.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Sin movimientos.</p>';
+  calcArqueo()}
+$('#fAbrir').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;if(turno){toast('Ya hay un turno abierto',true);return}
+  const d={fecha:hoy(),grupo:$('#aGrupo').value,responsables:$('#aResp').value.trim(),fondoInicial:num($('#aFondo').value),abierto:Date.now(),estado:'abierto'};
+  const u=ultimoCerrado();if(u&&u.cierre)d.fondoRecibidoSegunAnterior=num(u.cierre.fondoDejado);
+  try{await db.collection('turnos').add(d);e.target.reset();toast('Turno abierto. ¡Buenas ventas!');location.hash='vender'}catch(er){toast(errMsg(er),true)}});
+$('#fMov').addEventListener('submit',async e=>{e.preventDefault();if(!turno)return;
+  try{await db.collection('turnos/'+turno.id+'/movs').add({tipo:$('#mTipo').value,monto:num($('#mMonto').value),detalle:$('#mDet').value.trim(),at:Date.now()});e.target.reset();toast('Registrado')}catch(er){toast(errMsg(er),true)}});
+$('#movs').addEventListener('click',async e=>{const b=e.target.closest('[data-delmov]');if(!b)return;
+  modal(`<h3>¿Borrar este movimiento?</h3><div class="row"><button class="pri" id="okDel">Borrar</button><button data-close>Cancelar</button></div>`);
+  $('#okDel').onclick=async()=>{closeModal();try{await db.doc('turnos/'+turno.id+'/movs/'+b.dataset.delmov).delete()}catch(er){toast(errMsg(er),true)}}});
+
+function armarArqueo(){
+  $('#den').innerHTML=DEN.map(d=>`<label>${m(d)} ×<input type="number" inputmode="numeric" min="0" data-den="${d}" aria-label="Billetes de ${d}"></label>`).join('');
+  $('#monedas').value='';$('#obs').value='';$('#fDej').value='';
+  $('#conteo tbody').innerHTML=listaProds().map(p=>`<tr><td>${esc(p.nombre)}</td><td class="n" data-sis="${esc(p.id)}">${num(p.stock)}</td><td class="n"><input type="number" inputmode="numeric" min="0" data-cnt="${esc(p.id)}" style="max-width:110px;margin:0 0 0 auto" aria-label="Contado de ${esc(p.nombre)}"></td><td class="n" data-dif="${esc(p.id)}"></td></tr>`).join('')||'<tr><td colspan="4" class="mut">No hay productos cargados.</td></tr>'}
+function contado(){let t=num($('#monedas').value);document.querySelectorAll('[data-den]').forEach(i=>t+=num(i.value)*num(i.dataset.den));return t}
+function calcArqueo(){
+  if(!turno)return;
+  const c=contado(),esp=esperado(resumen()),d=c-esp;
+  $('#aCont').textContent=m(c);$('#aEsp').textContent=m(esp);
+  $('#aDif').textContent=d===0?'Cierra justo':(d>0?'Sobran ':'Faltan ')+m(Math.abs(d));
+  $('#aEnt').textContent=m(c-num($('#fDej').value));
+  document.querySelectorAll('[data-cnt]').forEach(i=>{const p=prods[i.dataset.cnt];const sis=p?num(p.stock):0;
+    const s=document.querySelector(`[data-sis="${CSS.escape(i.dataset.cnt)}"]`);if(s)s.textContent=sis;
+    const o=document.querySelector(`[data-dif="${CSS.escape(i.dataset.cnt)}"]`);if(!o)return;
+    if(i.value===''){o.textContent='';o.className='n';return}const df=num(i.value)-sis;o.textContent=df===0?'OK':(df>0?'+':'')+df;o.className='n '+(df===0?'ok':'bad')})}
+$('#cajaAbierta').addEventListener('input',e=>{if(e.target.matches('[data-den],#monedas,#fDej,[data-cnt]'))calcArqueo()});
+$('#cerrar').addEventListener('click',()=>{
+  if(!turno)return;const r=resumen(),c=contado(),esp=esperado(r),d=c-esp,dej=num($('#fDej').value);
+  const conteo=[];document.querySelectorAll('[data-cnt]').forEach(i=>{if(i.value==='')return;const p=prods[i.dataset.cnt];if(!p)return;const sis=num(p.stock),ct=num(i.value);conteo.push({id:p.id,nombre:p.nombre,sistema:sis,contado:ct,dif:ct-sis})});
+  const difs=conteo.filter(x=>x.dif!==0);
+  if(dej>c){toast('El fondo que queda no puede ser mayor que lo contado',true);return}
+  modal(`<h3>Confirmar cierre de ${esc(turno.grupo)}</h3>
+   <p>Efectivo contado: <b>${m(c)}</b><br>Debería haber: <b>${m(esp)}</b><br>Diferencia: <b class="${d===0?'ok':'bad'}">${d===0?'cierra justo':sg(d)}</b></p>
+   <p>Queda de fondo: <b>${m(dej)}</b> · A tesorería: <b>${m(c-dej)}</b></p>
+   <p>Mercadería: ${conteo.length?`${conteo.length} productos contados, <b class="${difs.length?'bad':'ok'}">${difs.length} con diferencias</b>${difs.length?'<br><small class="mut">'+difs.map(x=>esc(x.nombre)+' '+(x.dif>0?'+':'')+x.dif).join(', ')+'</small>':''}`:'<span class="warn">no se contó ningún producto</span>'}</p>
+   ${c===0?'<p class="warn">No cargaste el efectivo contado.</p>':''}
+   <p class="mut">Al cerrar, el stock se corrige con lo contado y el turno ya no se puede modificar.</p>
+   <div class="row"><button class="pri" id="okCierre">Cerrar turno</button><button data-close>Volver</button></div>`);
+  $('#okCierre').onclick=async()=>{closeModal();const t=turno;
+    const billetes={};document.querySelectorAll('[data-den]').forEach(i=>{if(num(i.value))billetes[i.dataset.den]=num(i.value)});
+    const cierre={at:Date.now(),billetes,monedas:num($('#monedas').value),contado:c,esperado:esp,diferencia:d,fondoDejado:dej,entregado:c-dej,obs:$('#obs').value.trim(),conteo,movs:movs.map(x=>({tipo:x.tipo,monto:x.monto,detalle:x.detalle,at:x.at}))};
+    try{await db.doc('turnos/'+t.id).update({estado:'cerrado',cierre,resumen:r});
+      for(const x of difs){await db.doc('productos/'+x.id).update({stock:x.contado});await db.collection('stockmov').add({tipo:'ajuste',pid:x.id,nombre:x.nombre,cant:x.dif,nota:'Conteo al cierre · '+t.grupo,at:Date.now()})}
+      toast('Turno cerrado');location.hash='historial'}catch(er){toast(errMsg(er),true)}}});
+
+/* ---------- mercadería ---------- */
+function renderMerc(){
+  const l=listaProds();let val=0;
+  $('#tProd tbody').innerHTML=l.length?l.map(p=>{const st=num(p.stock);val+=st*num(p.costo);return `<tr><td><b>${esc(p.nombre)}</b>${p.cat?`<br><small class="mut">${esc(p.cat)}</small>`:''}</td><td class="n">${m(p.precio)}</td><td class="n ${st<=0?'bad':st<=num(p.minimo)?'warn':''}">${st}${st<=num(p.minimo)?' · reponer':''}</td><td><button class="sm" data-edit="${esc(p.id)}">Editar</button></td></tr>`}).join(''):'<tr><td colspan="4" class="mut">Todavía no hay productos. Cargá el primero con el formulario.</td></tr>';
+  $('#stockVal').textContent=val?'Stock valuado al costo: '+m(val):'';
+  const s=$('#iProd'),v=s.value;s.innerHTML='<option value="">Elegí…</option>'+l.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');s.value=v;
+  $('#cats').innerHTML=[...new Set(l.map(p=>p.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
+  const tip={ingreso:'Ingreso',ajuste:'Ajuste por conteo',baja:'Baja'};
+  $('#tMov tbody').innerHTML=smov.length?smov.map(x=>`<tr><td>${fhTxt(x.at)}</td><td>${esc(x.nombre)}</td><td>${tip[x.tipo]||esc(x.tipo)}</td><td class="n ${num(x.cant)<0?'bad':'ok'}">${num(x.cant)>0?'+':''}${num(x.cant)}</td><td>${esc(x.nota)}${x.costo?' · '+m(x.costo):''}</td></tr>`).join(''):'<tr><td colspan="5" class="mut">Sin movimientos.</td></tr>'}
+function resetProdForm(){$('#fProd').reset();$('#pId').value='';$('#pfTit').textContent='Nuevo producto';$('#pStockL').style.display='';$('#pCancel').style.display='none'}
+$('#pCancel').addEventListener('click',resetProdForm);
+$('#tProd').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;const p=prods[b.dataset.edit];if(!p)return;
+  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pCat').value=p.cat||'';$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pMin').value=p.minimo??5;
+  $('#pfTit').textContent='Editar '+p.nombre;$('#pStockL').style.display='none';$('#pCancel').style.display='';
+  if(!$('#pDel')){const d=document.createElement('button');d.type='button';d.id='pDel';d.textContent='Quitar de la venta';$('#pCancel').after(d);d.addEventListener('click',async()=>{const id=$('#pId').value;if(!id)return;try{await db.doc('productos/'+id).update({activo:false});resetProdForm();toast('Producto quitado')}catch(er){toast(errMsg(er),true)}})}
+  $('#pDel').style.display='';$('#pNom').focus()});
+$('#fProd').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;const id=$('#pId').value;
+  const d={nombre:$('#pNom').value.trim(),cat:$('#pCat').value.trim(),precio:num($('#pPre').value),costo:num($('#pCos').value),minimo:num($('#pMin').value)};
+  try{if(id){await db.doc('productos/'+id).update(d);toast('Producto actualizado')}
+    else{const ref=db.collection('productos').doc();d.id=ref.id;d.stock=num($('#pStock').value);d.activo=true;await ref.set(d);
+      if(d.stock)await db.collection('stockmov').add({tipo:'ingreso',pid:ref.id,nombre:d.nombre,cant:d.stock,nota:'Stock inicial',at:Date.now()});toast('Producto creado')}
+    resetProdForm();const x=$('#pDel');if(x)x.style.display='none'}catch(er){toast(errMsg(er),true)}});
+$('#fIng').addEventListener('submit',async e=>{e.preventDefault();const p=prods[$('#iProd').value];if(!p)return;const c=num($('#iCant').value);
+  try{await db.doc('productos/'+p.id).update({stock:num(p.stock)+c});
+    await db.collection('stockmov').add({tipo:'ingreso',pid:p.id,nombre:p.nombre,cant:c,costo:num($('#iCosto').value),nota:$('#iNota').value.trim()||(turno?'Recibido por '+turno.grupo:''),at:Date.now()});
+    e.target.reset();toast(`Se sumaron ${c} de ${p.nombre}`)}catch(er){toast(errMsg(er),true)}});
+
+/* ---------- historial ---------- */
+function filtrados(){const d=$('#hDesde').value,h=$('#hHasta').value,g=$('#hGrupo').value;
+  return hist.filter(x=>x.estado==='cerrado'&&(!d||x.fecha>=d)&&(!h||x.fecha<=h)&&(!g||x.grupo===g))}
+function renderHist(){
+  const l=filtrados();
+  const pg={};for(const g of grupos)pg[g]={v:0,n:0,d:0,f:0,s:0};
+  for(const x of l){const o=pg[x.grupo]||(pg[x.grupo]={v:0,n:0,d:0,f:0,s:0});o.v+=num(x.resumen&&x.resumen.total);o.n++;const df=num(x.cierre&&x.cierre.diferencia);o.d+=df;if(df<0)o.f++;if(df>0)o.s++}
+  const mx=Math.max(1,...Object.values(pg).map(o=>o.v));
+  $('#hBars').innerHTML=Object.entries(pg).map(([g,o])=>`<div><b>${esc(g)}</b><i style="width:${(o.v/mx*100).toFixed(1)}%"></i><span>${m(o.v)}</span></div>`).join('');
+  $('#hDif').innerHTML=`<table class="stack"><thead><tr><th>Grupo</th><th class="n">Turnos</th><th class="n">Con faltante</th><th class="n">Con sobrante</th><th class="n">Neto</th></tr></thead><tbody>${Object.entries(pg).map(([g,o])=>`<tr><td>${esc(g)}</td><td class="n">${o.n}</td><td class="n ${o.f?'bad':''}">${o.f}</td><td class="n">${o.s}</td><td class="n ${o.d<0?'bad':o.d>0?'warn':'ok'}">${o.d?sg(o.d):'$ 0'}</td></tr>`).join('')}</tbody></table>`;
+  $('#tHist tbody').innerHTML=l.length?l.map(x=>{const c=x.cierre||{},r=x.resumen||{},df=num(c.diferencia);
+    return `<tr><td>${fTxt(x.fecha)}<br><small class="mut">${hora(x.abierto)}–${c.at?hora(c.at):''}</small></td><td>${esc(x.grupo)}</td><td>${esc(x.responsables)}</td><td class="n">${m(r.total)}</td><td class="n">${m(c.contado)}</td><td class="n ${df<0?'bad':df>0?'warn':'ok'}">${df?sg(df):'Justo'}</td><td><button class="sm" data-det="${esc(x.id)}">Detalle</button></td></tr>`}).join(''):'<tr><td colspan="7" class="mut">No hay turnos cerrados en este período.</td></tr>';
+  const dias={};for(const x of l)dias[x.fecha]=(dias[x.fecha]||0)+num(x.resumen&&x.resumen.total);
+  const dk=Object.keys(dias).sort().reverse(),dm=Math.max(1,...Object.values(dias));
+  $('#hDias').innerHTML=dk.length?dk.map(k=>`<div><b>${fTxt(k)}</b><i style="width:${(dias[k]/dm*100).toFixed(1)}%"></i><span>${m(dias[k])}</span></div>`).join(''):'<p class="mut">Sin datos.</p>'}
+['#hDesde','#hHasta','#hGrupo'].forEach(s=>$(s).addEventListener('change',renderHist));
+$('#tHist').addEventListener('click',e=>{const b=e.target.closest('[data-det]');if(!b)return;const x=hist.find(h=>h.id===b.dataset.det);if(!x)return;const c=x.cierre||{},r=x.resumen||{};
+  const pp=Object.entries(r.porProd||{}).sort((a,b)=>b[1].cant-a[1].cant);
+  const bil=Object.entries(c.billetes||{}).sort((a,b)=>b[0]-a[0]).map(([d,n])=>`${n} × ${m(d)}`).join(' · ');
+  const fr=x.fondoRecibidoSegunAnterior;
+  modal(`<h3>${esc(x.grupo)} · ${fTxt(x.fecha)}</h3><p class="mut">${esc(x.responsables)} · ${hora(x.abierto)} a ${c.at?hora(c.at):'?'}</p>
+   <table><tbody>
+   <tr><td>Fondo inicial</td><td class="n">${m(x.fondoInicial)}${fr!==undefined&&num(fr)!==num(x.fondoInicial)?` <span class="bad">(el grupo anterior dejó ${m(fr)})</span>`:''}</td></tr>
+   <tr><td>Ventas efectivo</td><td class="n">${m(r.ventasEf)}</td></tr><tr><td>Ventas transferencia</td><td class="n">${m(r.ventasTr)}</td></tr>
+   <tr><td>Gastos / retiros / ingresos</td><td class="n">−${m(r.gastos)} / −${m(r.retiros)} / +${m(r.ingresos)}</td></tr>
+   <tr><td>Debería haber</td><td class="n">${m(c.esperado)}</td></tr><tr><td>Contado</td><td class="n"><b>${m(c.contado)}</b></td></tr>
+   <tr><td>Diferencia</td><td class="n ${num(c.diferencia)<0?'bad':'ok'}">${num(c.diferencia)?sg(c.diferencia):'Justo'}</td></tr>
+   <tr><td>Quedó de fondo / a tesorería</td><td class="n">${m(c.fondoDejado)} / ${m(c.entregado)}</td></tr>
+   <tr><td>Ventas</td><td class="n">${num(r.cant)}${r.anuladas?' ('+r.anuladas+' anuladas)':''}</td></tr></tbody></table>
+   ${bil?`<p><small class="mut">Billetes: ${bil}${c.monedas?' · monedas '+m(c.monedas):''}</small></p>`:''}
+   ${(c.movs||[]).length?'<h3 style="margin-top:12px">Movimientos de caja</h3>'+c.movs.map(v=>`<div>${hora(v.at)} · ${esc(v.tipo)} · ${esc(v.detalle)} · ${m(v.monto)}</div>`).join(''):''}
+   ${pp.length?'<h3 style="margin-top:12px">Vendido</h3><table><tbody>'+pp.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.cant}</td><td class="n">${m(v.monto)}</td></tr>`).join('')+'</tbody></table>':''}
+   <h3 style="margin-top:12px">Conteo de mercadería</h3>${(c.conteo||[]).length?(c.conteo.filter(z=>z.dif).map(z=>`<div class="bad">${esc(z.nombre)}: sistema ${z.sistema}, contado ${z.contado} (${z.dif>0?'+':''}${z.dif})</div>`).join('')||'<p class="ok">Todo coincidió ('+c.conteo.length+' productos)</p>'):'<p class="warn">No se contó la mercadería.</p>'}
+   ${c.obs?`<p><b>Observaciones:</b> ${esc(c.obs)}</p>`:''}
+   <button data-close style="margin-top:12px;width:100%">Cerrar</button>`)});
+$('#fGrupos').addEventListener('submit',async e=>{e.preventDefault();const g=[...document.querySelectorAll('[data-g]')].map((i,k)=>i.value.trim()||GDEF[k]);
+  try{await db.doc('config/general').set({grupos:g});toast('Nombres guardados')}catch(er){toast(errMsg(er),true)}});
+$('#csv').addEventListener('click',async()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['Fecha','Grupo','Atendieron','Apertura','Cierre','Fondo inicial','Ventas efectivo','Ventas transferencia','Total ventas','Gastos','Retiros','Ingresos','Debería haber','Contado','Diferencia','Fondo dejado','A tesorería','Productos con diferencia','Observaciones']];
+  for(const x of filtrados()){const c=x.cierre||{},r=x.resumen||{};rows.push([x.fecha,x.grupo,x.responsables,hora(x.abierto),c.at?hora(c.at):'',x.fondoInicial,r.ventasEf,r.ventasTr,r.total,r.gastos,r.retiros,r.ingresos,c.esperado,c.contado,c.diferencia,c.fondoDejado,c.entregado,(c.conteo||[]).filter(z=>z.dif).map(z=>z.nombre+' '+z.dif).join('; '),c.obs])}
+  const txt='﻿'+rows.map(r=>r.map(q).join(';')).join('\n');
+  try{const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename:'kiosco-turnos.csv',data:txt});}
+  catch(_){try{await navigator.clipboard.writeText(txt.slice(1));toast('No se pudo descargar: se copió la tabla. Pegala en una planilla.')}catch(__){toast('No se pudo descargar ni copiar',true)}}});
+
+/* ---------- datos en vivo ---------- */
+function renderAll(){renderTop();renderPOS();renderUltimas();renderCaja();renderMerc();renderHist();renderGrupoSelects()}
+function subTurno(){
+  if(unV){unV();unV=null}if(unM){unM();unM=null}ventas=[];movs=[];
+  if(!turno){renderAll();return}
+  const id=turno.id;
+  unV=db.collection('turnos/'+id+'/ventas').onSnapshot(s=>{ventas=s.docs.map(d=>({...d.data(),id:d.id}));renderTop();renderUltimas();renderCaja()},e=>toast('Se perdió la conexión con las ventas',true));
+  unM=db.collection('turnos/'+id+'/movs').onSnapshot(s=>{movs=s.docs.map(d=>({...d.data(),id:d.id}));renderTop();renderCaja()},e=>{});
+  renderAll()}
+renderAll();
+(async()=>{
+  let ok=false;const timer=setTimeout(()=>{if(!ok)aviso('No se puede conectar con la base de datos todavía. Revisá internet; los datos aparecerán solos cuando vuelva la conexión.')},10000);
+  try{db=window.claude&&await claude.use('db')}catch(_){db=null}
+  if(!db){clearTimeout(timer);$('#estado').textContent='Sin conexión a los datos';aviso('Para usar el sistema hay que abrir esta página con una cuenta de Claude que tenga acceso. Sin eso no se guarda nada.');renderAll();return}
+  const fresh=s=>{if(!s.metadata.fromCache){ok=true;clearTimeout(timer);aviso('')}};
+  db.collection('productos').onSnapshot(s=>{fresh(s);prods={};for(const d of s.docs)prods[d.id]={...d.data(),id:d.id};renderPOS();renderMerc();if(turno)calcArqueo()},e=>aviso('No se pudieron leer los productos.'));
+  db.doc('config/general').onSnapshot(s=>{const g=s.exists&&s.data().grupos;grupos=Array.isArray(g)&&g.length?g.map(String):GDEF.slice();renderGrupoSelects();renderHist()},()=>{});
+  db.collection('stockmov').orderBy('at','desc').limit(60).onSnapshot(s=>{smov=s.docs.map(d=>({...d.data(),id:d.id}));renderMerc()},()=>{});
+  db.collection('turnos').orderBy('abierto','desc').limit(500).onSnapshot(s=>{fresh(s);hist=s.docs.map(d=>({...d.data(),id:d.id}));
+    const t=hist.find(x=>x.estado==='abierto')||null;const changed=(t&&t.id)!==(turno&&turno.id);turno=t;
+    if(changed)subTurno();else renderAll()},e=>aviso('No se pudo leer el historial de turnos.'));
+})();
+}
+</script>
+</body>
+</html>
