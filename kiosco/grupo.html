@@ -61,6 +61,13 @@ label input,label select,label textarea{margin-top:4px;color:var(--ink)}
 .seg button.on{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0b1726)}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .quick button{flex:1 1 auto;min-height:40px;padding:6px 10px;font-size:15px}
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px;box-shadow:0 4px 14px rgb(0 0 0/.08)}
+.barra div{flex:1;min-width:0;display:flex;flex-direction:column}.barra div b{font:700 19px Outfit,sans-serif}.barra div small{color:var(--mut);font-size:14px}
+button.mas{flex:none;width:56px;height:56px;border-radius:99px;padding:0;background:var(--org);border-color:var(--org);color:#fff;font:600 38px/1 Inter,sans-serif;display:grid;place-items:center}
+.masl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.masl small{font-size:11px;font-weight:600;color:var(--org)}
+#hecha{background:light-dark(#e7f6ec,#123222);border:2px solid var(--ok);border-radius:16px;padding:14px;margin-bottom:12px;flex-direction:column;gap:10px;font-weight:600}
+#otra{font-size:18px;padding:14px}
+#hecha[style*="flex"]+.barra{display:none}
 .vuelto{margin-top:10px;padding:12px;border-radius:12px;background:var(--bg);display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
 .vuelto b{font:700 28px Outfit,sans-serif;color:var(--ok)}
 .vuelto.falta b{color:var(--bad)}
@@ -138,12 +145,13 @@ tfoot td{font-weight:700;border-bottom:0}
   </div>
   <div id="pos" class="grid2" style="display:none">
     <div>
+      <div id="hecha" style="display:none"><span id="hTxt"></span><button class="pri" id="otra">＋ Nueva venta</button></div>
+      <div class="barra" id="barra"><span class="masl"><button class="mas" id="nueva" aria-label="Nueva venta">+</button><small>Nueva</small></span><div><b id="bNum">Venta n° 1</b><small id="bInfo">Tocá los productos para cargarla</small></div><button class="sm" id="verT" style="display:none">Cobrar ↓</button></div>
       <input id="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto" style="margin-bottom:12px">
       <div class="prods" id="prods"></div>
     </div>
     <div>
       <div class="card">
-        <div id="hecha" class="vuelto" style="display:none;flex-direction:column;align-items:stretch;gap:10px;margin-bottom:12px"><span id="hTxt"></span><button class="pri" id="otra">Registrar otra venta</button></div>
         <h2 id="tNum">Venta actual</h2>
         <div id="ticket"></div>
         <div class="total"><span>Total</span><span id="tTotal">$ 0</span></div>
@@ -336,7 +344,7 @@ function tItems(){const st=(abierta&&abierta.stock)||{};return Object.entries(ti
 function renderTicket(){
   const it=tItems(),t=it.reduce((s,i)=>s+i.precio*i.cant,0);
   $('#ticket').innerHTML=it.length?it.map(i=>`<div class="tk"><span>${esc(i.nombre)}<br><small class="mut">${m(i.precio)} c/u</small></span><span class="qty"><button data-dec="${esc(i.id)}" aria-label="Quitar uno">−</button><b>${i.cant}</b><button data-inc="${esc(i.id)}" aria-label="Agregar uno">+</button></span><b>${m(i.precio*i.cant)}</b></div>`).join(''):'<p class="mut">Tocá los productos para ir sumando.</p>';
-  $('#tTotal').textContent=m(t);$('#tNum').textContent='Venta n° '+(ventas.filter(x=>!x.anulada).length+1);
+  $('#tTotal').textContent=m(t);const nro='Venta n° '+(ventas.filter(x=>!x.anulada).length+1),nu=it.reduce((s,i)=>s+i.cant,0);$('#tNum').textContent=nro;$('#bNum').textContent=nro;$('#bInfo').innerHTML=nu?`<b style="font:inherit;color:var(--ink)">${m(t)}</b> · ${nu} ${nu===1?'producto':'productos'}`:'Tocá los productos para cargarla';$('#verT').style.display=nu?'':'none';
   document.querySelectorAll('[data-medio]').forEach(b=>b.classList.toggle('on',b.dataset.medio===medio));
   $('#boxEf').style.display=medio==='efectivo'?'block':'none';$('#boxTr').style.display=medio==='efectivo'?'none':'block';
   const bills=[1000,2000,10000,20000].filter(b=>b>=t&&t>0).slice(0,3);
@@ -350,7 +358,9 @@ $('#quick').addEventListener('click',e=>{const b=e.target.closest('[data-paga]')
 document.querySelectorAll('[data-medio]').forEach(b=>b.addEventListener('click',()=>{medio=b.dataset.medio;renderTicket();if(medio!=='efectivo')$('#nomTr').focus()}));
 $('#paga').addEventListener('input',renderTicket);
 $('#buscar').addEventListener('input',renderPOS);
-$('#otra').addEventListener('click',()=>{$('#hecha').style.display='none';$('#buscar').value='';renderPOS();scrollTo({top:0})});
+function nuevaVenta(){if(tItems().length){toast('Esta venta todavía no se cobró. Cobrala o tocá Vaciar.',true);$('#tNum').scrollIntoView({behavior:'smooth',block:'start'});return}$('#hecha').style.display='none';$('#buscar').value='';renderPOS();scrollTo({top:0,behavior:'smooth'});toast($('#tNum').textContent+': tocá los productos')}
+$('#otra').addEventListener('click',nuevaVenta);$('#nueva').addEventListener('click',nuevaVenta);
+$('#verT').addEventListener('click',()=>$('#tNum').scrollIntoView({behavior:'smooth',block:'start'}));
 function vaciar(){ticket={};$('#paga').value='';$('#nomTr').value='';medio='efectivo';renderPOS()}
 $('#limpiar').addEventListener('click',vaciar);
 $('#cobrar').addEventListener('click',async()=>{
@@ -359,7 +369,7 @@ $('#cobrar').addEventListener('click',async()=>{
   if(medio==='efectivo'){const p=num($('#paga').value);if(p&&p<total){toast('Con eso no alcanza: faltan '+m(total-p),true);return}if(p){v.paga=p;v.vuelto=p-total}}
   else{const n=$('#nomTr').value.trim();if(!n){toast('Escribí el nombre de quien transfiere',true);$('#nomTr').focus();return}v.nombre=n;v.recibida=false}
   busy=true;renderTicket();
-  try{await db.collection('jornadas/'+abierta.id+'/ventas').add(v);const nro=ventas.filter(x=>!x.anulada).length+1;$('#hTxt').innerHTML=`✓ Venta n° ${nro} registrada: <b>${m(total)}</b>${v.vuelto?' · vuelto '+m(v.vuelto):''}`;$('#hecha').style.display='flex';vaciar()}catch(e){toast(errMsg(e),true)}
+  try{await db.collection('jornadas/'+abierta.id+'/ventas').add(v);const nro=ventas.filter(x=>!x.anulada).length+1;$('#hTxt').innerHTML=`✓ Venta n° ${nro} registrada: <b>${m(total)}</b>${v.vuelto?' · vuelto '+m(v.vuelto):''}`;$('#hecha').style.display='flex';vaciar();scrollTo({top:0,behavior:'smooth'})}catch(e){toast(errMsg(e),true)}
   busy=false;renderTicket()});
 function ventaTxt(v){return (v.items||[]).map(i=>i.cant+' '+i.nombre).join(', ')}
 function renderUltimas(){
