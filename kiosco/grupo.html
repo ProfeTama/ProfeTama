@@ -58,6 +58,9 @@ label input,label select,label textarea{margin-top:4px;color:var(--ink)}
 .total{display:flex;justify-content:space-between;align-items:baseline;font:700 30px Outfit,sans-serif;margin:12px 0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
 .seg button{padding:10px 2px;font-size:15px}
+.mixb{width:100%;margin:-4px 0 10px;padding:10px;font-size:15px;border-style:dashed}
+.mixb.on{background:var(--deep);border-color:var(--deep);border-style:solid;color:light-dark(#fff,#0b1726)}
+.seg.sm2{grid-template-columns:1fr 1fr;margin:8px 0}
 .seg button.on{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0b1726)}
 .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .quick button{flex:1 1 auto;min-height:40px;padding:6px 10px;font-size:15px}
@@ -162,6 +165,12 @@ tfoot td{font-weight:700;border-bottom:0}
         <div id="ticket"></div>
         <div class="total"><span>Total</span><span id="tTotal">$ 0</span></div>
         <div class="seg"><button data-medio="efectivo" class="on">Efectivo</button><button data-medio="transferencia">Transferencia</button><button data-medio="qr">QR</button></div>
+        <button type="button" class="mixb" data-medio="mixto">💵 + 📲 Una parte en efectivo y otra por transferencia o QR</button>
+        <div id="boxMix" style="display:none">
+          <label>¿Cuánto paga en efectivo?<input id="mEf" type="number" inputmode="numeric" min="0" placeholder="Plata que entrega"></label>
+          <div class="vuelto" id="mResto"><span>El resto por</span><b id="mRestoM">$ 0</b></div>
+          <div class="seg sm2"><button type="button" data-mm="transferencia" class="on">Transferencia</button><button type="button" data-mm="qr">QR</button></div>
+        </div>
         <div id="boxEf">
           <label>Paga con<input id="paga" type="number" inputmode="numeric" min="0" placeholder="¿Con cuánto paga?"></label>
           <div class="quick" id="quick"></div>
@@ -266,7 +275,11 @@ const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const hora=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
 const fTxt=f=>{const p=String(f||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(f||'')};
-const MED={efectivo:'Efectivo',transferencia:'Transferencia',qr:'QR'};
+const MED={efectivo:'Efectivo',transferencia:'Transferencia',qr:'QR',mixto:'Mixto'};
+function partes(v){const t=num(v.total);if(v.medio==='mixto'){const o={ef:num(v.ef),tr:0,qr:0};o[v.medioTr==='qr'?'qr':'tr']=num(v.tr);return o}return{ef:v.medio==='efectivo'?t:0,tr:v.medio==='transferencia'?t:0,qr:v.medio==='qr'?t:0}}
+function montoTr(v){return v.medio==='mixto'?num(v.tr):num(v.total)}
+function medTr(v){return v.medio==='mixto'?MED[v.medioTr]+' (el resto, '+m(v.ef)+' en efectivo)':MED[v.medio]}
+function medTxt(v){return v.medio==='mixto'?`Efectivo ${m(v.ef)} + ${MED[v.medioTr]} ${m(v.tr)}`:MED[v.medio]||''}
 const nf=n=>{n=Math.round(n*100)/100;return n.toLocaleString('es-AR',{maximumFractionDigits:2})};
 const ahoraHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -275,7 +288,7 @@ const diaTxt=f=>{const d=new Date(f+'T12:00');return isNaN(d)?fTxt(f):d.toLocale
 const pl=n=>n+(n===1?' venta':' ventas');
 const difTxt=d=>d===0?'Justo':(d>0?'Sobran ':'Faltan ')+m(Math.abs(d));
 
-let db=null,prods={},cfg={grupo:''},jornadas=[],abierta=null,ventas=[],selVentas=[],ticket={},medio='efectivo',busy=false;
+let db=null,prods={},cfg={grupo:''},jornadas=[],abierta=null,ventas=[],selVentas=[],ticket={},medio='efectivo',medioMix='transferencia',busy=false;
 let unA=null,unS=null,abId=null,selId=null,elegido=false,abriendo=false;
 
 function toast(t,err){const e=$('#toast');e.textContent=t;e.className=err?'err':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',err?6000:2500)}
@@ -292,15 +305,14 @@ addEventListener('hashchange',route);route();
 
 /* ---------- cálculos ---------- */
 function calc(j,vs){
-  const r={nEf:0,nTr:0,nQr:0,ef:0,tr:0,qr:0,total:0,cant:0,unid:0,anul:0,costo:0,sinCosto:[],sinCierre:[],prod:{},transf:[]};
+  const r={nMix:0,nEf:0,nTr:0,nQr:0,ef:0,tr:0,qr:0,total:0,cant:0,unid:0,anul:0,costo:0,sinCosto:[],sinCierre:[],prod:{},transf:[]};
   const st=(j&&j.stock)||{},rest=(j&&j.cierre&&j.cierre.restante)||{};
   const ap=(id,s)=>s&&s.aparte!=null?!!s.aparte:!!(prods[id]&&prods[id].aparte),un=(id,s)=>(s&&s.unidad)||(prods[id]&&prods[id].unidad)||'';
   for(const[id,s]of Object.entries(st))r.prod[id]={id,nombre:s.nombre,precio:num(s.precio),recibido:num(s.cant),vendido:0,ef:0,tr:0,monto:0};
   for(const v of vs){if(v.anulada){r.anul++;continue}r.cant++;r.total+=num(v.total);
-    const ef=v.medio==='efectivo';
-    if(ef){r.ef+=num(v.total);r.nEf++}else{if(v.medio==='qr'){r.qr+=num(v.total);r.nQr++}else{r.tr+=num(v.total);r.nTr++}r.transf.push(v)}
+    const pt=partes(v),tot=num(v.total)||1,fe=pt.ef/tot;r.ef+=pt.ef;r.tr+=pt.tr;r.qr+=pt.qr;if(pt.ef)r.nEf++;if(pt.tr)r.nTr++;if(pt.qr)r.nQr++;if(v.medio==='mixto')r.nMix++;if(pt.tr||pt.qr)r.transf.push(v);
     for(const i of v.items||[]){const p=r.prod[i.id]||(r.prod[i.id]={id:i.id,nombre:i.nombre,precio:num(i.precio),recibido:0,vendido:0,ef:0,tr:0,monto:0});
-      const c=num(i.cant),$$=c*num(i.precio);p.vendido+=c;p.monto+=$$;if(ef)p.ef+=$$;else p.tr+=$$;r.unid+=c}}
+      const c=num(i.cant),$$=c*num(i.precio);p.vendido+=c;p.monto+=$$;p.ef+=$$*fe;p.tr+=$$*(1-fe);r.unid+=c}}
   for(const p of Object.values(r.prod)){const s0=st[p.id];p.aparte=ap(p.id,s0);p.unidad=un(p.id,s0);p.quedan=p.aparte?p.recibido:p.recibido-p.vendido;p.contado=rest[p.id]!=null;p.dejan=p.contado?num(rest[p.id]):p.quedan;p.usado=p.aparte?Math.round((p.recibido-p.dejan)*100)/100:p.vendido;p.dif=p.aparte?0:p.dejan-p.quedan;const s=st[p.id];p.cubierto=s&&s.cubierto!=null?!!s.cubierto:!!(prods[p.id]&&prods[p.id].cubierto);p.costo=p.cubierto?0:s&&num(s.costo)?num(s.costo):num(prods[p.id]&&prods[p.id].costo);p.conCosto=p.cubierto||p.costo>0;p.costoTot=p.aparte?(p.contado?p.usado*p.costo:0):p.vendido*p.costo;p.gan=p.monto-p.costoTot;r.costo+=p.costoTot;if(p.vendido&&!p.conCosto)r.sinCosto.push(p.nombre);if(p.aparte&&p.vendido&&!p.contado&&!p.cubierto)r.sinCierre.push(p.nombre)}
   r.ganancia=r.total-r.costo;
   r.esperado=num(j&&j.fondo)+r.ef;
@@ -391,7 +403,9 @@ function renderTicket(){
   $('#ticket').innerHTML=it.length?it.map(i=>`<div class="tk"><span>${esc(i.nombre)}<br><small class="mut">${m(i.precio)} c/u</small></span><span class="qty"><button data-dec="${esc(i.id)}" aria-label="Quitar uno">−</button><b>${i.cant}</b><button data-inc="${esc(i.id)}" aria-label="Agregar uno">+</button></span><b>${m(i.precio*i.cant)}</b></div>`).join(''):'<p class="mut">Tocá los productos para ir sumando.</p>';
   $('#tTotal').textContent=m(t);const nro='Venta n° '+(ventas.filter(x=>!x.anulada).length+1),nu=it.reduce((s,i)=>s+i.cant,0);$('#tNum').textContent=nro;$('#bNum').textContent=nro;$('#bInfo').innerHTML=nu?`<b style="font:inherit;color:var(--ink)">${m(t)}</b> · ${nu} ${nu===1?'producto':'productos'}`:'Tocá los productos para cargarla';$('#verT').style.display=nu?'':'none';
   document.querySelectorAll('[data-medio]').forEach(b=>b.classList.toggle('on',b.dataset.medio===medio));
-  $('#boxEf').style.display=medio==='efectivo'?'block':'none';$('#boxTr').style.display=medio==='efectivo'?'none':'block';
+  document.querySelectorAll('[data-mm]').forEach(b=>b.classList.toggle('on',b.dataset.mm===medioMix));
+  $('#boxEf').style.display=medio==='efectivo'?'block':'none';$('#boxTr').style.display=medio==='efectivo'?'none':'block';$('#boxMix').style.display=medio==='mixto'?'block':'none';
+  {const me=num($('#mEf').value),rs=t-me,b=$('#mResto');b.classList.toggle('falta',rs<=0&&me>0);b.firstElementChild.textContent=rs>0||!me?'El resto por '+(medioMix==='qr'?'QR':'transferencia'):'Si paga todo en efectivo, elegí Efectivo';$('#mRestoM').textContent=m(Math.max(0,rs))}
   const bills=[1000,2000,10000,20000].filter(b=>b>=t&&t>0).slice(0,3);
   $('#quick').innerHTML=t?`<button data-paga="${t}">Justo</button>`+bills.map(b=>`<button data-paga="${b}">${m(b)}</button>`).join(''):'';
   const p=num($('#paga').value),v=$('#vuelto');
@@ -400,26 +414,29 @@ function renderTicket(){
 $('#prods').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;$('#hecha').style.display='none';const id=b.dataset.add;ticket[id]=(ticket[id]||0)+1;renderPOS()});
 $('#ticket').addEventListener('click',e=>{const i=e.target.closest('[data-inc]'),d=e.target.closest('[data-dec]');if(i)ticket[i.dataset.inc]++;if(d){const k=d.dataset.dec;ticket[k]--;if(ticket[k]<=0)delete ticket[k]}renderPOS()});
 $('#quick').addEventListener('click',e=>{const b=e.target.closest('[data-paga]');if(!b)return;$('#paga').value=b.dataset.paga;renderTicket()});
-document.querySelectorAll('[data-medio]').forEach(b=>b.addEventListener('click',()=>{medio=b.dataset.medio;renderTicket();if(medio!=='efectivo')$('#nomTr').focus()}));
+document.querySelectorAll('[data-medio]').forEach(b=>b.addEventListener('click',()=>{medio=b.dataset.medio;renderTicket();if(medio==='mixto')$('#mEf').focus();else if(medio!=='efectivo')$('#nomTr').focus()}));
+document.querySelectorAll('[data-mm]').forEach(b=>b.addEventListener('click',()=>{medioMix=b.dataset.mm;renderTicket()}));
+$('#mEf').addEventListener('input',renderTicket);
 $('#paga').addEventListener('input',renderTicket);
 $('#buscar').addEventListener('input',renderPOS);
 function nuevaVenta(){if(tItems().length){toast('Esta venta todavía no se cobró. Cobrala o tocá Vaciar.',true);$('#tNum').scrollIntoView({behavior:'smooth',block:'start'});return}$('#hecha').style.display='none';$('#buscar').value='';renderPOS();scrollTo({top:0,behavior:'smooth'});toast($('#tNum').textContent+': tocá los productos')}
 $('#otra').addEventListener('click',nuevaVenta);$('#nueva').addEventListener('click',nuevaVenta);
 $('#verT').addEventListener('click',()=>$('#tNum').scrollIntoView({behavior:'smooth',block:'start'}));
-function vaciar(){ticket={};$('#paga').value='';$('#nomTr').value='';medio='efectivo';renderPOS()}
+function vaciar(){ticket={};$('#paga').value='';$('#nomTr').value='';$('#mEf').value='';medio='efectivo';medioMix='transferencia';renderPOS()}
 $('#limpiar').addEventListener('click',vaciar);
 $('#cobrar').addEventListener('click',async()=>{
   if(!abierta||busy)return;const it=tItems();if(!it.length)return;
   const total=it.reduce((s,i)=>s+i.precio*i.cant,0),v={items:it,total,medio,at:Date.now(),anulada:false};
   if(medio==='efectivo'){const p=num($('#paga').value);if(p&&p<total){toast('Con eso no alcanza: faltan '+m(total-p),true);return}if(p){v.paga=p;v.vuelto=p-total}}
-  else{const n=$('#nomTr').value.trim();if(!n){toast('Escribí el nombre de quien transfiere',true);$('#nomTr').focus();return}v.nombre=n;v.recibida=false}
+  else{if(medio==='mixto'){const me=num($('#mEf').value);if(!me){toast('Escribí cuánto paga en efectivo',true);$('#mEf').focus();return}if(me>=total){toast('Eso cubre todo: elegí Efectivo',true);return}v.ef=me;v.tr=total-me;v.medioTr=medioMix}
+    const n=$('#nomTr').value.trim();if(!n){toast('Escribí el nombre de quien transfiere',true);$('#nomTr').focus();return}v.nombre=n;v.recibida=false}
   busy=true;renderTicket();
-  try{await db.collection('jornadas/'+abierta.id+'/ventas').add(v);const nro=ventas.filter(x=>!x.anulada).length+1;$('#hTxt').innerHTML=`✓ Venta n° ${nro} registrada: <b>${m(total)}</b>${v.vuelto?' · vuelto '+m(v.vuelto):''}`;$('#hecha').style.display='flex';vaciar();scrollTo({top:0,behavior:'smooth'})}catch(e){toast(errMsg(e),true)}
+  try{await db.collection('jornadas/'+abierta.id+'/ventas').add(v);const nro=ventas.filter(x=>!x.anulada).length+1;$('#hTxt').innerHTML=`✓ Venta n° ${nro} registrada: <b>${m(total)}</b>${v.medio==='mixto'?'<br>'+esc(medTxt(v)):''}${v.vuelto?' · vuelto '+m(v.vuelto):''}`;$('#hecha').style.display='flex';vaciar();scrollTo({top:0,behavior:'smooth'})}catch(e){toast(errMsg(e),true)}
   busy=false;renderTicket()});
 function ventaTxt(v){return (v.items||[]).map(i=>i.cant+' '+i.nombre).join(', ')}
 function renderUltimas(){
   const l=[...ventas].sort((a,b)=>b.at-a.at).slice(0,12);
-  $('#ultimas').innerHTML=l.length?l.map(v=>`<div class="tk"><span class="${v.anulada?'anul':''}">${hora(v.at)} · ${esc(ventaTxt(v))}<br><small class="mut">${MED[v.medio]||''}${v.nombre?' · '+esc(v.nombre):''}${v.vuelto?' · vuelto '+m(v.vuelto):''}${v.anulada?' · ANULADA':''}</small></span><b class="${v.anulada?'anul':''}">${m(v.total)}</b>${v.anulada?'<span></span>':`<button class="sm" data-anular="${esc(v.id)}">Anular</button>`}</div>`).join(''):'Sin ventas todavía.'}
+  $('#ultimas').innerHTML=l.length?l.map(v=>`<div class="tk"><span class="${v.anulada?'anul':''}">${hora(v.at)} · ${esc(ventaTxt(v))}<br><small class="mut">${esc(medTxt(v))}${v.nombre?' · '+esc(v.nombre):''}${v.vuelto?' · vuelto '+m(v.vuelto):''}${v.anulada?' · ANULADA':''}</small></span><b class="${v.anulada?'anul':''}">${m(v.total)}</b>${v.anulada?'<span></span>':`<button class="sm" data-anular="${esc(v.id)}">Anular</button>`}</div>`).join(''):'Sin ventas todavía.'}
 function anular(jid,v){
   modal(`<h3>Anular venta de ${m(v.total)}</h3><p class="mut">${esc(ventaTxt(v))}. Los productos vuelven al stock.</p><label>Motivo<input id="motAn" placeholder="Ej: se cargó dos veces"></label><div class="row" style="margin-top:12px"><button class="pri" id="okAn">Anular</button><button data-close>Cancelar</button></div>`);
   $('#okAn').onclick=async()=>{const mot=$('#motAn').value.trim();if(!mot){$('#motAn').focus();return}closeModal();
@@ -450,7 +467,7 @@ function renderRep(){
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:start"><h2 style="text-transform:capitalize">${diaTxt(j.fecha)} ${cerr?'':'<span class="warn" style="font-size:16px;text-transform:none">· día abierto</span>'}</h2><button class="sm" id="editDia">Cambiar día u horario</button></div>
     <p style="margin-top:-4px"><b>Abrieron ${hm(j.inicio)}${c?' · cerraron '+hm(c.at):''}</b></p>
-    <p class="mut" style="margin-top:-6px">${j.responsables?'Atendieron: '+esc(j.responsables)+' · ':''}${r.cant} ventas, ${r.unid} productos${r.anul?' · '+r.anul+' anuladas':''}</p>
+    <p class="mut" style="margin-top:-6px">${j.responsables?'Atendieron: '+esc(j.responsables)+' · ':''}${r.cant} ventas, ${r.unid} productos${r.nMix?' · '+r.nMix+' con pago mixto':''}${r.anul?' · '+r.anul+' anuladas':''}</p>
     <div class="stats">
       <div class="stat"><small>Vendido en efectivo</small><b>${m(r.ef)}</b><br><small>${r.nEf} ${r.nEf===1?'venta':'ventas'}</small></div>
       <div class="stat"><small>Vendido por transferencia</small><b>${m(r.tr)}</b><br><small>${r.nTr} ${r.nTr===1?'venta':'ventas'}</small></div>
@@ -470,7 +487,7 @@ function renderRep(){
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Transferencias y QR</h3>${r.transf.length?`<span class="${pend.length?'warn':'ok'}">${pend.length?pend.length+' sin confirmar':'Todas confirmadas'}</span>`:''}</div>
-    ${r.transf.length?`<table class="stack"><thead><tr><th>Hora</th><th>Nombre</th><th>Medio</th><th>Qué compró</th><th class="n">Monto</th><th>¿Llegó?</th></tr></thead><tbody>${r.transf.map(v=>`<tr><td>${hora(v.at)}</td><td><b>${esc(v.nombre)}</b></td><td>${MED[v.medio]}</td><td>${esc(ventaTxt(v))}</td><td class="n">${m(v.total)}</td><td><button class="chk ${v.recibida?'si':''}" data-rec="${esc(v.id)}" aria-pressed="${!!v.recibida}">${v.recibida?'✓ Recibida':'Marcar recibida'}</button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">Total (${r.transf.length} ${r.transf.length===1?'venta':'ventas'})</td><td class="n">${m(r.tr+r.qr)}</td><td></td></tr></tfoot></table>`:'<p class="mut">No hubo transferencias ni pagos con QR.</p>'}
+    ${r.transf.length?`<table class="stack"><thead><tr><th>Hora</th><th>Nombre</th><th>Medio</th><th>Qué compró</th><th class="n">Monto</th><th>¿Llegó?</th></tr></thead><tbody>${r.transf.map(v=>`<tr><td>${hora(v.at)}</td><td><b>${esc(v.nombre)}</b></td><td>${esc(medTr(v))}</td><td>${esc(ventaTxt(v))}</td><td class="n">${m(montoTr(v))}</td><td><button class="chk ${v.recibida?'si':''}" data-rec="${esc(v.id)}" aria-pressed="${!!v.recibida}">${v.recibida?'✓ Recibida':'Marcar recibida'}</button></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">Total (${r.transf.length} ${r.transf.length===1?'venta':'ventas'})</td><td class="n">${m(r.tr+r.qr)}</td><td></td></tr></tfoot></table>`:'<p class="mut">No hubo transferencias ni pagos con QR.</p>'}
   </div>
   <div class="card">
     <h3>Plata de la caja</h3>
@@ -499,7 +516,7 @@ function renderRep(){
   </div>`:''}
   <div class="card">
     <h3>Detalle de cada venta</h3>
-    ${vs.length?`<table class="stack"><thead><tr><th>Hora</th><th>Qué se vendió</th><th>Pago</th><th class="n">Monto</th><th></th></tr></thead><tbody>${[...vs].sort((a,b)=>a.at-b.at).map(v=>`<tr class="${v.anulada?'anul':''}"><td>${hora(v.at)}</td><td>${esc(ventaTxt(v))}${v.anulada?' · ANULADA: '+esc(v.motivo):''}</td><td>${MED[v.medio]||''}${v.nombre?' · '+esc(v.nombre):''}</td><td class="n">${m(v.total)}</td><td>${!cerr&&!v.anulada?`<button class="sm" data-anr="${esc(v.id)}">Anular</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Sin ventas.</p>'}
+    ${vs.length?`<table class="stack"><thead><tr><th>Hora</th><th>Qué se vendió</th><th>Pago</th><th class="n">Monto</th><th></th></tr></thead><tbody>${[...vs].sort((a,b)=>a.at-b.at).map(v=>`<tr class="${v.anulada?'anul':''}"><td>${hora(v.at)}</td><td>${esc(ventaTxt(v))}${v.anulada?' · ANULADA: '+esc(v.motivo):''}</td><td>${esc(medTxt(v))}${v.nombre?' · '+esc(v.nombre):''}</td><td class="n">${m(v.total)}</td><td>${!cerr&&!v.anulada?`<button class="sm" data-anr="${esc(v.id)}">Anular</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Sin ventas.</p>'}
   </div>
   ${c&&c.obs?`<div class="card"><h3>Observaciones</h3><p style="margin:0">${esc(c.obs)}</p></div>`:''}`;
   $('#cierre').style.display=cerr?'none':'block';
@@ -563,12 +580,12 @@ function armarPDF({j,vs,r}){
   const R={halign:'right'};
   const sec=(t,y)=>{if(y>245){doc.addPage();y=18}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...ink);doc.text(tx(t),14,y);return y+3};
   let y=sec('Ventas del día',40);
-  doc.autoTable({...base,startY:y,body:[[`En efectivo (${pl(r.nEf)})`,M(r.ef)],[`Por transferencia (${pl(r.nTr)})`,M(r.tr)],[`Por QR (${pl(r.nQr)})`,M(r.qr)],['TOTAL VENDIDO',M(r.total)],['Costo de lo vendido',M(r.costo)],['GANANCIA NETA',M(r.ganancia)+(r.sinCosto.length?' (faltan costos)':'')],['Cantidad',`${r.unid} productos en ${r.cant} ventas${r.anul?` (${r.anul} anuladas)`:''}`]],columnStyles:{1:{...R,fontStyle:'bold'}},didParseCell:h=>{if(h.row.index===3||h.row.index===5)h.cell.styles.textColor=org}});
+  doc.autoTable({...base,startY:y,body:[[`En efectivo (${pl(r.nEf)})`,M(r.ef)],[`Por transferencia (${pl(r.nTr)})`,M(r.tr)],[`Por QR (${pl(r.nQr)})`,M(r.qr)],['TOTAL VENDIDO',M(r.total)],['Costo de lo vendido',M(r.costo)],['GANANCIA NETA',M(r.ganancia)+(r.sinCosto.length?' (faltan costos)':'')],['Cantidad',`${r.unid} productos en ${r.cant} ventas${r.nMix?` (${r.nMix} con pago mixto)`:''}${r.anul?` (${r.anul} anuladas)`:''}`]],columnStyles:{1:{...R,fontStyle:'bold'}},didParseCell:h=>{if(h.row.index===3||h.row.index===5)h.cell.styles.textColor=org}});
   y=sec('Lo vendido por producto',doc.lastAutoTable.finalY+10);
   const V=P.filter(p=>p.vendido);
   doc.autoTable({...base,startY:y,head:[['Producto','Cantidad','Efectivo','Transf. / QR','Total','Ganancia']],body:V.length?V.map(p=>[tx(p.nombre),p.vendido,M(p.ef),M(p.tr),M(p.monto),p.conCosto?M(p.gan):'sin costo']):[['Sin ventas','','','','','']],foot:[['Total',r.unid,M(r.ef),M(r.tr+r.qr),M(r.total),M(r.ganancia)]],columnStyles:{1:R,2:R,3:R,4:R,5:R}});
   y=sec('Transferencias y QR',doc.lastAutoTable.finalY+10);
-  doc.autoTable({...base,startY:y,head:[['Hora','Nombre','Medio','Qué compró','Monto','¿Llegó?']],body:r.transf.length?r.transf.map(v=>[hora(v.at),tx(v.nombre),MED[v.medio],tx(ventaTxt(v)),M(v.total),v.recibida?'Sí':'Sin confirmar']):[['','Sin transferencias','','','','']],foot:r.transf.length?[['','','',`Total (${pl(r.transf.length)})`,M(r.tr+r.qr),'']]:undefined,columnStyles:{4:R}});
+  doc.autoTable({...base,startY:y,head:[['Hora','Nombre','Medio','Qué compró','Monto','¿Llegó?']],body:r.transf.length?r.transf.map(v=>[hora(v.at),tx(v.nombre),tx(medTr(v)),tx(ventaTxt(v)),M(montoTr(v)),v.recibida?'Sí':'Sin confirmar']):[['','Sin transferencias','','','','']],foot:r.transf.length?[['','','',`Total (${pl(r.transf.length)})`,M(r.tr+r.qr),'']]:undefined,columnStyles:{4:R}});
   y=sec('Plata de la caja',doc.lastAutoTable.finalY+10);
   const caja=[['Recibieron en la caja',M(j.fondo)],['+ Ventas en efectivo',M(r.ef)],['Debería haber',M(r.esperado)]];
   if(c&&c.efectivoContado!=null)caja.push(['Contaron',M(c.efectivoContado)],['Diferencia',tx(difTxt(c.efectivoContado-r.esperado))],['DEJAN AL PRÓXIMO GRUPO',M(c.dejan)],['SE RINDE AL FONDO COMÚN',M(c.rinden)]);
@@ -582,7 +599,7 @@ function armarPDF({j,vs,r}){
     if(j.difRecibido){const yy=RD.length?doc.lastAutoTable.finalY+6:y+3;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(30);const ls=doc.splitTextToSize('Qué anotaron: '+tx(j.difRecibido),W-28);doc.text(ls,14,yy);doc.lastAutoTable.finalY=yy+ls.length*5-4}}
   y=sec('Detalle de cada venta',doc.lastAutoTable.finalY+10);
   const S=[...vs].sort((a,b)=>a.at-b.at);
-  doc.autoTable({...base,startY:y,head:[['Hora','Qué se vendió','Pago','Monto']],body:S.length?S.map(v=>[hora(v.at),tx(ventaTxt(v))+(v.anulada?' — ANULADA: '+tx(v.motivo):''),MED[v.medio]+(v.nombre?' · '+tx(v.nombre):''),M(v.total)]):[['','Sin ventas','','']],columnStyles:{3:R},didParseCell:h=>{if(h.section==='body'&&S[h.row.index]&&S[h.row.index].anulada)h.cell.styles.textColor=[150,150,150]}});
+  doc.autoTable({...base,startY:y,head:[['Hora','Qué se vendió','Pago','Monto']],body:S.length?S.map(v=>[hora(v.at),tx(ventaTxt(v))+(v.anulada?' — ANULADA: '+tx(v.motivo):''),tx(medTxt(v))+(v.nombre?' · '+tx(v.nombre):''),M(v.total)]):[['','Sin ventas','','']],columnStyles:{3:R},didParseCell:h=>{if(h.section==='body'&&S[h.row.index]&&S[h.row.index].anulada)h.cell.styles.textColor=[150,150,150]}});
   if(c&&c.obs){y=sec('Observaciones',doc.lastAutoTable.finalY+10);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(doc.splitTextToSize(tx(c.obs),W-28),14,y+3)}
   const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Página ${i} de ${n}`,W-14,290,{align:'right'})}
   return doc.output('blob')}
