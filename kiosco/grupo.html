@@ -131,7 +131,8 @@ tfoot td{font-weight:700;border-bottom:0}
       <label>Día de venta<input id="iFecha" type="date"></label>
       <label>Hora de apertura<input id="iHora" type="time"></label>
       <label>Quiénes atienden<input id="iResp" placeholder="Nombres"></label>
-      <label>Plata que reciben en la caja<input id="iFondo" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+      <label>Plata que cuentan en la caja<input id="iFondo" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+      <label>Plata que el grupo anterior dice que deja <small class="mut">(si lo pasaron)</small><input id="iFondoD" type="number" inputmode="numeric" min="0" placeholder="—"></label>
     </div>
     <h3 style="margin-top:16px">Stock que reciben</h3>
     <p class="mut" style="margin:0 0 6px;font-size:14px">En <b>Dicen</b> anotá lo que el grupo anterior dice que deja (si lo pasaron). En <b>Contamos</b>, lo que ustedes cuentan. Con lo de <b>Contamos</b> se vende.</p>
@@ -140,6 +141,11 @@ tfoot td{font-weight:700;border-bottom:0}
     <div id="iDifBox" style="margin-top:12px">
       <p id="iDifTxt" class="bad" style="margin:0 0 6px;display:none"></p>
       <label>Diferencias con lo que dejó el grupo anterior<textarea id="iDif" rows="2" placeholder="Ej: dijeron 10 Jaimito y había 8. Faltaban $500 en la caja."></textarea></label>
+      <div id="iMandar" style="margin-top:10px;padding:12px;border-radius:12px;border:1px dashed var(--line)">
+        <b>Mandale al grupo anterior lo que recibieron</b>
+        <p class="mut" style="margin:4px 0 10px;font-size:14px">Mandalo ahora, antes de empezar a vender, así pueden controlarlo ellos.</p>
+        <div class="row"><button type="button" id="iWa" style="flex:1">Texto para WhatsApp</button><button type="button" id="iPdf" style="flex:1">PDF</button></div>
+      </div>
     </div>
     <button class="pri" id="iOk" style="width:100%;margin-top:14px">Empezar a vender</button>
   </div>
@@ -323,14 +329,53 @@ function renderInicio(){
   const prev={},prevD={};box.querySelectorAll('[data-si]').forEach(i=>prev[i.dataset.si]=i.value);box.querySelectorAll('[data-sd]').forEach(i=>prevD[i.dataset.sd]=i.value);
   box.innerHTML=l.map(p=>`<div class="stockin dos"><span>${esc(p.nombre)} <small class="mut">${m(p.precio)}${p.aparte?' · en '+esc(p.unidad||'unidades')+' (0,5 = media)':''}</small><small class="bad" data-dd="${esc(p.id)}"></small></span><input type="number" inputmode="decimal" step="any" min="0" placeholder="—" data-sd="${esc(p.id)}" value="${esc(prevD[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que dice el grupo anterior"><input type="number" inputmode="decimal" step="any" min="0" placeholder="0" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que cuentan"></div>`).join('');difsInicio()}
 function difRec(j){return Object.values(j.stock||{}).filter(x=>x.dijeron!=null&&Math.abs(num(x.cant)-num(x.dijeron))>1e-9).map(x=>({nombre:x.nombre,dijeron:num(x.dijeron),cant:num(x.cant)}))}
-function difsInicio(){let n=0;document.querySelectorAll('[data-sd]').forEach(d=>{const id=d.dataset.sd,c=document.querySelector(`[data-si="${CSS.escape(id)}"]`),o=document.querySelector(`[data-dd="${CSS.escape(id)}"]`);let t='';if(d.value!==''){const x=num(c&&c.value)-num(d.value);if(Math.abs(x)>1e-9){n++;t=x<0?` · faltan ${nf(-x)}`:` · sobran ${nf(x)}`}}if(o)o.textContent=t});const e=$('#iDifTxt');e.style.display=n?'':'none';e.textContent=n?`Hay ${n===1?'1 producto':n+' productos'} que no coincide${n===1?'':'n'} con lo que dijo el grupo anterior. Anotá abajo qué pasó.`:''}
-$('#iStock').addEventListener('input',difsInicio);
+function difsInicio(){let n=0;document.querySelectorAll('[data-sd]').forEach(d=>{const id=d.dataset.sd,c=document.querySelector(`[data-si="${CSS.escape(id)}"]`),o=document.querySelector(`[data-dd="${CSS.escape(id)}"]`);let t='';if(d.value!==''){const x=num(c&&c.value)-num(d.value);if(Math.abs(x)>1e-9){n++;t=x<0?` · faltan ${nf(-x)}`:` · sobran ${nf(x)}`}}if(o)o.textContent=t});const fd=$('#iFondoD').value,dc=fd===''?0:num($('#iFondo').value)-num(fd);const e=$('#iDifTxt'),t=[];if(n)t.push(`${n===1?'1 producto no coincide':n+' productos no coinciden'}`);if(dc)t.push(`en la caja ${dc<0?'faltan '+m(-dc):'sobran '+m(dc)}`);e.style.display=t.length?'':'none';e.textContent=t.length?`Diferencias con lo que dijo el grupo anterior: ${t.join(' y ')}. Anotá abajo qué pasó y mandáselo.`:''}
+$('#iStock').addEventListener('input',difsInicio);$('#iFondo').addEventListener('input',difsInicio);$('#iFondoD').addEventListener('input',difsInicio);
+function recForm(){const items=[];document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const d=document.querySelector(`[data-sd="${CSS.escape(p.id)}"]`);items.push({nombre:p.nombre,unidad:p.aparte?p.unidad||'':'',cant:num(i.value),dijeron:d&&d.value!==''?num(d.value):null})});
+  return{fecha:$('#iFecha').value||hoy(),hora:$('#iHora').value||ahoraHM(),resp:$('#iResp').value.trim(),fondo:num($('#iFondo').value),fondoDijeron:$('#iFondoD').value!==''?num($('#iFondoD').value):null,nota:$('#iDif').value.trim(),items}}
+function recJ(j){return{fecha:j.fecha,hora:hm(j.inicio),resp:j.responsables||'',fondo:num(j.fondo),fondoDijeron:j.fondoDijeron!=null?num(j.fondoDijeron):null,nota:j.difRecibido||'',items:Object.values(j.stock||{}).map(x=>({nombre:x.nombre,unidad:x.aparte?x.unidad||'':'',cant:num(x.cant),dijeron:x.dijeron!=null?num(x.dijeron):null})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))}}
+function recDifs(R){return R.items.filter(i=>i.dijeron!=null&&Math.abs(i.cant-i.dijeron)>1e-9)}
+const sg=x=>(x>0?'+':'')+nf(x);
+function recTexto(R){const D=recDifs(R),dc=R.fondoDijeron!=null?R.fondo-R.fondoDijeron:0,L=[];
+  L.push(`*Kiosco${cfg.grupo?' · '+cfg.grupo:''}: lo que recibimos*`);L.push(`${diaTxt(R.fecha)} · contado a las ${R.hora}${R.resp?' · '+R.resp:''}`);L.push('');
+  if(!D.length&&!dc)L.push('✅ Todo coincide con lo que nos dijeron.');
+  else{L.push('⚠️ *Diferencias encontradas antes de empezar a vender:*');D.forEach(i=>{const x=i.cant-i.dijeron;L.push(`• ${i.nombre}: nos dijeron ${nf(i.dijeron)}${i.unidad?' '+i.unidad:''}, contamos ${nf(i.cant)} → ${x<0?'faltan '+nf(-x):'sobran '+nf(x)}`)});
+    if(dc)L.push(`• Plata en la caja: nos dijeron ${tx0(m(R.fondoDijeron))}, contamos ${tx0(m(R.fondo))} → ${dc<0?'faltan '+tx0(m(-dc)):'sobran '+tx0(m(dc))}`)}
+  if(R.nota){L.push('');L.push('Nota: '+R.nota)}
+  L.push('');L.push('*Lo que contamos:*');L.push('• Plata en la caja: '+tx0(m(R.fondo)));R.items.filter(i=>i.cant||i.dijeron).forEach(i=>L.push(`• ${i.nombre}: ${nf(i.cant)}${i.unidad?' '+i.unidad:''}`));
+  return L.join('\n')}
+function tx0(s){return String(s??'').replace(/\u00a0|\u202f/g,' ')}
+function mostrarTexto(t){modal(`<h3 style="margin-top:0">Texto para WhatsApp</h3><p class="mut" style="margin-top:0;font-size:14px">Copialo y pegalo en el chat con el grupo anterior.</p><textarea id="waT" rows="12" readonly style="width:100%;font-size:14px">${esc(t)}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="waC" style="flex:1">Copiar</button><button data-close>Cerrar</button></div>`);
+  $('#waC').onclick=async()=>{const a=$('#waT');try{await navigator.clipboard.writeText(t);toast('Copiado. Pegalo en WhatsApp')}catch(e){a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(_){}toast(ok?'Copiado. Pegalo en WhatsApp':'Mantené apretado el texto y tocá Copiar',!ok)}}}
+async function libsPDF(){if(!window.jspdf){libP=libP||load(libs[0]).then(()=>load(libs[1]));await libP}}
+async function guardarPDF(blob,name){const dl=await claude.use('downloads');if(!dl)throw{code:'unavailable'};await dl.save({filename:name,data:blob});toast('PDF listo')}
+function errPDF(e){if(e&&e.code==='declined'){}else if(e&&e.message==='lib'){libP=null;toast('No se pudo cargar el generador de PDF. Revisá internet.',true)}else if(e&&e.code==='host_unavailable')toast('Desde esta app no se pueden guardar archivos. Abrí la página en el navegador.',true);else toast('No se pudo descargar el PDF.',true)}
+async function bajarRec(R,btn){const t=btn.textContent;btn.disabled=true;btn.textContent='Armando…';try{await libsPDF();await guardarPDF(pdfRec(R),`recibido-${R.fecha}.pdf`)}catch(e){errPDF(e)}btn.disabled=false;btn.textContent=t}
+function pdfRec(R){const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();const sky=[79,179,232],ink=[16,34,58],red=[196,50,28];
+  const D=recDifs(R),dc=R.fondoDijeron!=null?R.fondo-R.fondoDijeron:0;
+  doc.setFillColor(...sky);doc.rect(0,0,W,30,'F');doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(tx0('Lo que recibimos del grupo anterior'),14,14);
+  doc.setFontSize(12);doc.setFont('helvetica','normal');doc.text(tx0(`${cfg.grupo?'Kiosco · '+cfg.grupo+' · ':''}${diaTxt(R.fecha)} · contado a las ${R.hora}`),14,22);if(R.resp)doc.text(tx0('Contaron: '+R.resp),14,27.5);
+  const base={theme:'grid',styles:{fontSize:10,cellPadding:2,textColor:ink},headStyles:{fillColor:ink,textColor:255},margin:{left:14,right:14}},R_={halign:'right'};
+  let y=40;doc.setFont('helvetica','bold');doc.setFontSize(13);
+  if(!D.length&&!dc){doc.setTextColor(30,130,70);doc.text('Todo coincide con lo que nos dijeron.',14,y);y+=6}
+  else{doc.setTextColor(...red);doc.text(tx0('Diferencias encontradas antes de empezar a vender'),14,y);y+=3;
+    const body=D.map(i=>[tx0(i.nombre+(i.unidad?' ('+i.unidad+')':'')),nf(i.dijeron),nf(i.cant),i.cant<i.dijeron?'Faltan '+nf(i.dijeron-i.cant):'Sobran '+nf(i.cant-i.dijeron)]);
+    if(dc)body.push(['Plata en la caja',tx0(m(R.fondoDijeron)),tx0(m(R.fondo)),dc<0?'Faltan '+tx0(m(-dc)):'Sobran '+tx0(m(dc))]);
+    doc.autoTable({...base,startY:y,head:[['Producto','Nos dijeron','Contamos','Diferencia']],body,columnStyles:{1:R_,2:R_,3:{...R_,textColor:red,fontStyle:'bold'}}});y=doc.lastAutoTable.finalY+6}
+  if(R.nota){doc.setTextColor(...ink);doc.setFont('helvetica','normal');doc.setFontSize(10);const ls=doc.splitTextToSize('Nota: '+tx0(R.nota),W-28);doc.text(ls,14,y+2);y+=ls.length*5+4}
+  doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Todo lo que contamos',14,y+4);
+  const L=R.items.filter(i=>i.cant||i.dijeron!=null);
+  doc.autoTable({...base,startY:y+7,head:[['Producto','Nos dijeron','Contamos']],body:[['Plata en la caja',R.fondoDijeron!=null?tx0(m(R.fondoDijeron)):'—',tx0(m(R.fondo))],...L.map(i=>[tx0(i.nombre+(i.unidad?' ('+i.unidad+')':'')),i.dijeron!=null?nf(i.dijeron):'—',nf(i.cant)])],columnStyles:{1:R_,2:R_},didParseCell:h=>{if(h.section==='body'&&h.row.index>0){const i=L[h.row.index-1];if(i&&i.dijeron!=null&&Math.abs(i.cant-i.dijeron)>1e-9)h.cell.styles.textColor=red}else if(h.section==='body'&&dc)h.cell.styles.textColor=red}});
+  doc.setFontSize(8);doc.setTextColor(120);doc.text(tx0('Generado al recibir, antes de la primera venta del día.'),14,290);
+  return doc.output('blob')}
+$('#iWa').addEventListener('click',()=>mostrarTexto(recTexto(recForm())));
+$('#iPdf').addEventListener('click',e=>bajarRec(recForm(),e.currentTarget));
 $('#iOk').addEventListener('click',async()=>{
   if(!db||abierta||abriendo)return;
   const fecha=$('#iFecha').value||hoy(),hh=$('#iHora').value||ahoraHM();
   const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:c,aparte:!!p.aparte,unidad:p.unidad||''};const d=document.querySelector(`[data-sd="${CSS.escape(p.id)}"]`);if(d&&d.value!=='')stock[p.id].dijeron=num(d.value)});
-  const go=async()=>{if(abriendo)return;abriendo=true;$('#iOk').disabled=true;$('#iOk').textContent='Abriendo…';try{await db.collection('jornadas').add({fecha,inicio:ts(fecha,hh),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,difRecibido:$('#iDif').value.trim(),estado:'abierta'});
-    $('#iResp').value='';$('#iFondo').value='';document.querySelectorAll('[data-si],[data-sd]').forEach(i=>i.value='');$('#iDif').value='';difsInicio();$('#iFecha').value='';$('#iHora').value='';elegido=false;toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}abriendo=false;$('#iOk').disabled=false;$('#iOk').textContent='Empezar a vender'};
+  const go=async()=>{if(abriendo)return;abriendo=true;$('#iOk').disabled=true;$('#iOk').textContent='Abriendo…';try{await db.collection('jornadas').add({fecha,inicio:ts(fecha,hh),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,difRecibido:$('#iDif').value.trim(),...($('#iFondoD').value!==''?{fondoDijeron:num($('#iFondoD').value)}:{}),estado:'abierta'});
+    $('#iResp').value='';$('#iFondo').value='';$('#iFondoD').value='';document.querySelectorAll('[data-si],[data-sd]').forEach(i=>i.value='');$('#iDif').value='';difsInicio();$('#iFecha').value='';$('#iHora').value='';elegido=false;toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}abriendo=false;$('#iOk').disabled=false;$('#iOk').textContent='Empezar a vender'};
   if(!n){modal(`<h3>No cargaste stock</h3><p>Todos los productos quedan en 0. ¿Empezar igual?</p><div class="row"><button class="pri" id="okI">Empezar igual</button><button data-close>Volver</button></div>`);$('#okI').onclick=()=>{closeModal();go()}}else go()});
 
 /* ---------- vender ---------- */
@@ -445,10 +490,12 @@ function renderRep(){
     </tbody></table></div>
     ${cerr&&difs.length?`<p class="bad" style="margin-bottom:0">Hay ${difs.length} productos donde lo que dejan no coincide con lo que debería quedar.</p>`:''}
   </div>
-  ${RD.length||j.difRecibido?`<div class="card">
+  ${RD.length||j.difRecibido||j.fondoDijeron!=null||Object.values(j.stock||{}).some(x=>x.dijeron!=null)?`<div class="card">
     <h3>Diferencias al recibir el stock</h3>
+    ${j.fondoDijeron!=null&&num(j.fondoDijeron)!==num(j.fondo)?`<p class="bad" style="margin-top:0">Caja: les dijeron ${m(j.fondoDijeron)} y contaron ${m(j.fondo)}.</p>`:''}
     ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Les dijeron</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="ok" style="margin-top:0">El stock coincidió con lo que dijo el grupo anterior.</p>'}
     ${j.difRecibido?`<p style="margin-bottom:0"><b>Qué anotaron:</b> ${esc(j.difRecibido)}</p>`:''}
+    <div class="row" style="margin-top:12px"><button class="sm" data-recwa>Texto para el grupo anterior</button><button class="sm" data-recpdf>PDF para el grupo anterior</button></div>
   </div>`:''}
   <div class="card">
     <h3>Detalle de cada venta</h3>
@@ -466,6 +513,8 @@ function calcCierre(){const d=repData();if(!d)return;const e=d.r.esperado;$('#cE
   const base=v===''?e:num(v);$('#cRin').textContent=m(base-num($('#cDej').value))}
 $('#cEf').addEventListener('input',calcCierre);$('#cDej').addEventListener('input',calcCierre);
 $('#rep').addEventListener('click',async e=>{
+  if(e.target.closest('[data-recwa]')){const d=repData();if(d)mostrarTexto(recTexto(recJ(d.j)));return}
+  if(e.target.closest('[data-recpdf]')){const d=repData();if(d)bajarRec(recJ(d.j),e.target.closest('[data-recpdf]'));return}
   const d=repData();if(!d)return;
   if(e.target.closest('#editDia')){const{j}=d,c=j.cierre;
     modal(`<h3>Cambiar día u horario</h3><div class="form"><label>Día de venta<input id="eF" type="date" value="${esc(j.fecha)}"></label><label>Hora de apertura<input id="eA" type="time" value="${hm(j.inicio)}"></label>${c?`<label>Hora de cierre<input id="eC" type="time" value="${hm(c.at)}"></label>`:''}</div><div class="row" style="margin-top:12px"><button class="pri" id="eOk">Guardar</button><button data-close>Cancelar</button></div>`);
@@ -499,11 +548,8 @@ let libP=null;
 $('#pdf').addEventListener('click',async()=>{
   const d=repData();if(!d)return;const btn=$('#pdf');btn.disabled=true;btn.textContent='Armando PDF…';
   try{
-    if(!window.jspdf){libP=libP||load(libs[0]).then(()=>load(libs[1]));await libP}
-    const blob=armarPDF(d);
-    const dl=await claude.use('downloads');if(!dl)throw{code:'unavailable'};
-    await dl.save({filename:`kiosco-${d.j.fecha}.pdf`,data:blob});toast('PDF listo')
-  }catch(e){if(e&&e.code==='declined'){}else if(e&&e.message==='lib'){libP=null;toast('No se pudo cargar el generador de PDF. Revisá internet.',true)}else if(e&&e.code==='host_unavailable')toast('Desde esta app no se pueden guardar archivos. Abrí la página en el navegador.',true);else toast('No se pudo descargar el PDF.',true)}
+    await libsPDF();await guardarPDF(armarPDF(d),`kiosco-${d.j.fecha}.pdf`)
+  }catch(e){errPDF(e)}
   btn.disabled=false;btn.textContent='Descargar PDF'});
 function armarPDF({j,vs,r}){
   const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
