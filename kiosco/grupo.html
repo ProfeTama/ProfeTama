@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiosco · Nuestro grupo</title>
-<meta name="claude:search" content="Caja de kiosco para un solo grupo que atiende por día: carga el stock recibido al empezar, suma cada venta, calcula el vuelto en efectivo y anota el nombre de quien paga por transferencia o QR. Al cerrar muestra el reporte del día con efectivo, transferencias, productos vendidos el stock y la plata que se dejan al próximo grupo y lo que se rinde al fondo común, y lo exporta en PDF.">
+<meta name="claude:search" content="Caja de kiosco para un solo grupo que atiende por día: carga el stock recibido al empezar, suma cada venta, calcula el vuelto en efectivo y anota el nombre de quien paga por transferencia o QR. Al cerrar muestra el reporte del día con efectivo, transferencias, productos vendidos el stock y la plata que se dejan al próximo grupo y lo que se rinde al fondo común, y la ganancia neta, y lo exporta en PDF.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -188,7 +188,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <div class="grid2">
     <div class="card">
       <h2>Productos</h2>
-      <div class="scroll"><table id="tProd"><thead><tr><th>Producto</th><th class="n">Precio</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table id="tProd"><thead><tr><th>Producto</th><th class="n">Venta</th><th class="n">Costo</th><th class="n">Ganancia</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
     <div>
       <div class="card">
@@ -197,6 +197,7 @@ tfoot td{font-weight:700;border-bottom:0}
           <input type="hidden" id="pId">
           <label>Nombre<input id="pNom" required></label>
           <label>Precio de venta<input id="pPre" type="number" inputmode="numeric" min="0" required></label>
+          <label>Costo por unidad<input id="pCos" type="number" inputmode="numeric" min="0" placeholder="Para calcular la ganancia"></label>
           <div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pCancel" style="display:none">Cancelar</button><button type="button" id="pDel" style="display:none">Quitar</button></div>
         </form>
       </div>
@@ -253,7 +254,7 @@ addEventListener('hashchange',route);route();
 
 /* ---------- cálculos ---------- */
 function calc(j,vs){
-  const r={ef:0,tr:0,qr:0,total:0,cant:0,unid:0,anul:0,prod:{},transf:[]};
+  const r={ef:0,tr:0,qr:0,total:0,cant:0,unid:0,anul:0,costo:0,sinCosto:[],prod:{},transf:[]};
   const st=(j&&j.stock)||{},rest=(j&&j.cierre&&j.cierre.restante)||{};
   for(const[id,s]of Object.entries(st))r.prod[id]={id,nombre:s.nombre,precio:num(s.precio),recibido:num(s.cant),vendido:0,ef:0,tr:0,monto:0};
   for(const v of vs){if(v.anulada){r.anul++;continue}r.cant++;r.total+=num(v.total);
@@ -261,7 +262,8 @@ function calc(j,vs){
     if(ef)r.ef+=num(v.total);else{if(v.medio==='qr')r.qr+=num(v.total);else r.tr+=num(v.total);r.transf.push(v)}
     for(const i of v.items||[]){const p=r.prod[i.id]||(r.prod[i.id]={id:i.id,nombre:i.nombre,precio:num(i.precio),recibido:0,vendido:0,ef:0,tr:0,monto:0});
       const c=num(i.cant),$$=c*num(i.precio);p.vendido+=c;p.monto+=$$;if(ef)p.ef+=$$;else p.tr+=$$;r.unid+=c}}
-  for(const p of Object.values(r.prod)){p.quedan=p.recibido-p.vendido;p.dejan=rest[p.id]!=null?num(rest[p.id]):p.quedan;p.dif=p.dejan-p.quedan}
+  for(const p of Object.values(r.prod)){p.quedan=p.recibido-p.vendido;p.dejan=rest[p.id]!=null?num(rest[p.id]):p.quedan;p.dif=p.dejan-p.quedan;const s=st[p.id];p.costo=s&&num(s.costo)?num(s.costo):num(prods[p.id]&&prods[p.id].costo);p.costoTot=p.vendido*p.costo;p.gan=p.monto-p.costoTot;r.costo+=p.costoTot;if(p.vendido&&!p.costo)r.sinCosto.push(p.nombre)}
+  r.ganancia=r.total-r.costo;
   r.esperado=num(j&&j.fondo)+r.ef;
   r.transf.sort((a,b)=>a.at-b.at);
   return r}
@@ -288,7 +290,7 @@ function renderInicio(){
   box.innerHTML=l.map(p=>`<div class="stockin"><span>${esc(p.nombre)} <small class="mut">${m(p.precio)}</small></span><input type="number" inputmode="numeric" min="0" placeholder="0" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="Unidades de ${esc(p.nombre)}"></div>`).join('')}
 $('#iOk').addEventListener('click',async()=>{
   if(!db||abierta)return;
-  const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),cant:c}});
+  const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cant:c}});
   const go=async()=>{try{await db.collection('jornadas').add({fecha:hoy(),inicio:Date.now(),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,estado:'abierta'});
     $('#iResp').value='';$('#iFondo').value='';document.querySelectorAll('[data-si]').forEach(i=>i.value='');toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}};
   if(!n){modal(`<h3>No cargaste stock</h3><p>Todos los productos quedan en 0. ¿Empezar igual?</p><div class="row"><button class="pri" id="okI">Empezar igual</button><button data-close>Volver</button></div>`);$('#okI').onclick=()=>{closeModal();go()}}else go()});
@@ -367,13 +369,16 @@ function renderRep(){
       <div class="stat"><small>Vendido por transferencia</small><b>${m(r.tr)}</b></div>
       <div class="stat"><small>Vendido por QR</small><b>${m(r.qr)}</b></div>
       <div class="stat hi"><small>Total vendido</small><b>${m(r.total)}</b></div>
+      <div class="stat"><small>Costo de lo vendido</small><b>${m(r.costo)}</b></div>
+      <div class="stat or"><small>Ganancia neta</small><b>${m(r.ganancia)}</b></div>
     </div>
+    ${r.sinCosto.length?`<p class="warn" style="margin-bottom:0">Falta el costo de: ${esc(r.sinCosto.join(', '))}. Cargalo en Productos para que la ganancia sea exacta.</p>`:''}
   </div>
   <div class="card">
     <h3>Lo vendido por producto</h3>
-    <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Efectivo</th><th class="n">Transf./QR</th><th class="n">Total</th></tr></thead><tbody>
-    ${P.filter(p=>p.vendido).map(p=>`<tr><td>${esc(p.nombre)}</td><td class="n"><b>${p.vendido}</b></td><td class="n">${m(p.ef)}</td><td class="n">${m(p.tr)}</td><td class="n">${m(p.monto)}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Todavía no hay ventas.</td></tr>'}
-    </tbody><tfoot><tr><td>Total</td><td class="n">${r.unid}</td><td class="n">${m(r.ef)}</td><td class="n">${m(r.tr+r.qr)}</td><td class="n">${m(r.total)}</td></tr></tfoot></table></div>
+    <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Efectivo</th><th class="n">Transf./QR</th><th class="n">Total</th><th class="n">Ganancia</th></tr></thead><tbody>
+    ${P.filter(p=>p.vendido).map(p=>`<tr><td>${esc(p.nombre)}</td><td class="n"><b>${p.vendido}</b></td><td class="n">${m(p.ef)}</td><td class="n">${m(p.tr)}</td><td class="n">${m(p.monto)}</td><td class="n">${p.costo?m(p.gan):'<span class="warn">sin costo</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Todavía no hay ventas.</td></tr>'}
+    </tbody><tfoot><tr><td>Total</td><td class="n">${r.unid}</td><td class="n">${m(r.ef)}</td><td class="n">${m(r.tr+r.qr)}</td><td class="n">${m(r.total)}</td><td class="n">${m(r.ganancia)}</td></tr></tfoot></table></div>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Transferencias y QR</h3>${r.transf.length?`<span class="${pend.length?'warn':'ok'}">${pend.length?pend.length+' sin confirmar':'Todas confirmadas'}</span>`:''}</div>
@@ -458,10 +463,10 @@ function armarPDF({j,vs,r}){
   const R={halign:'right'};
   const sec=(t,y)=>{if(y>245){doc.addPage();y=18}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...ink);doc.text(tx(t),14,y);return y+3};
   let y=sec('Ventas del día',40);
-  doc.autoTable({...base,startY:y,body:[['En efectivo',M(r.ef)],['Por transferencia',M(r.tr)],['Por QR',M(r.qr)],['TOTAL VENDIDO',M(r.total)],['Cantidad',`${r.unid} productos en ${r.cant} ventas${r.anul?` (${r.anul} anuladas)`:''}`]],columnStyles:{1:{...R,fontStyle:'bold'}},didParseCell:h=>{if(h.row.index===3)h.cell.styles.textColor=org}});
+  doc.autoTable({...base,startY:y,body:[['En efectivo',M(r.ef)],['Por transferencia',M(r.tr)],['Por QR',M(r.qr)],['TOTAL VENDIDO',M(r.total)],['Costo de lo vendido',M(r.costo)],['GANANCIA NETA',M(r.ganancia)+(r.sinCosto.length?' (faltan costos)':'')],['Cantidad',`${r.unid} productos en ${r.cant} ventas${r.anul?` (${r.anul} anuladas)`:''}`]],columnStyles:{1:{...R,fontStyle:'bold'}},didParseCell:h=>{if(h.row.index===3||h.row.index===5)h.cell.styles.textColor=org}});
   y=sec('Lo vendido por producto',doc.lastAutoTable.finalY+10);
   const V=P.filter(p=>p.vendido);
-  doc.autoTable({...base,startY:y,head:[['Producto','Cantidad','Efectivo','Transf. / QR','Total']],body:V.length?V.map(p=>[tx(p.nombre),p.vendido,M(p.ef),M(p.tr),M(p.monto)]):[['Sin ventas','','','','']],foot:[['Total',r.unid,M(r.ef),M(r.tr+r.qr),M(r.total)]],columnStyles:{1:R,2:R,3:R,4:R}});
+  doc.autoTable({...base,startY:y,head:[['Producto','Cantidad','Efectivo','Transf. / QR','Total','Ganancia']],body:V.length?V.map(p=>[tx(p.nombre),p.vendido,M(p.ef),M(p.tr),M(p.monto),p.costo?M(p.gan):'sin costo']):[['Sin ventas','','','','','']],foot:[['Total',r.unid,M(r.ef),M(r.tr+r.qr),M(r.total),M(r.ganancia)]],columnStyles:{1:R,2:R,3:R,4:R,5:R}});
   y=sec('Transferencias y QR',doc.lastAutoTable.finalY+10);
   doc.autoTable({...base,startY:y,head:[['Hora','Nombre','Medio','Monto','¿Llegó?']],body:r.transf.length?r.transf.map(v=>[hora(v.at),tx(v.nombre),MED[v.medio],M(v.total),v.recibida?'Sí':'Sin confirmar']):[['','Sin transferencias','','','']],foot:r.transf.length?[['','','Total',M(r.tr+r.qr),'']]:undefined,columnStyles:{3:R}});
   y=sec('Plata de la caja',doc.lastAutoTable.finalY+10);
@@ -483,25 +488,25 @@ function armarPDF({j,vs,r}){
 /* ---------- productos ---------- */
 function renderProd(){
   const l=lista();
-  $('#tProd tbody').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b></td><td class="n">${m(p.precio)}</td><td><button class="sm" data-edit="${esc(p.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="3" class="mut">Todavía no hay productos. Cargá el primero con el formulario.</td></tr>';
+  $('#tProd tbody').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b></td><td class="n">${m(p.precio)}</td><td class="n">${p.costo?m(p.costo):'<span class="warn">falta</span>'}</td><td class="n">${p.costo?m(num(p.precio)-num(p.costo)):''}</td><td><button class="sm" data-edit="${esc(p.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">Todavía no hay productos. Cargá el primero con el formulario.</td></tr>';
   const s=$('#mProd'),v=s.value;s.innerHTML='<option value="">Elegí…</option>'+l.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');s.value=v;
   $('#agregar').style.display=abierta?'block':'none'}
 function resetProd(){$('#fProd').reset();$('#pId').value='';$('#pfTit').textContent='Nuevo producto';$('#pCancel').style.display='none';$('#pDel').style.display='none'}
 $('#pCancel').addEventListener('click',resetProd);
 $('#tProd').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;const p=prods[b.dataset.edit];if(!p)return;
-  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
+  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
 $('#pDel').addEventListener('click',async()=>{const id=$('#pId').value;if(!id)return;try{await db.doc('productos/'+id).update({activo:false});resetProd();toast('Producto quitado')}catch(e){toast(errMsg(e),true)}});
 $('#fProd').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;const id=$('#pId').value;
-  const d={nombre:$('#pNom').value.trim(),precio:num($('#pPre').value)};
+  const d={nombre:$('#pNom').value.trim(),precio:num($('#pPre').value),costo:num($('#pCos').value)};
   try{if(id){await db.doc('productos/'+id).update(d);
       const enDia=abierta&&abierta.stock&&abierta.stock[id];
-      if(enDia)await db.doc('jornadas/'+abierta.id).update({stock:{[id]:{nombre:d.nombre,precio:d.precio}}});
+      if(enDia)await db.doc('jornadas/'+abierta.id).update({stock:{[id]:{nombre:d.nombre,precio:d.precio,costo:d.costo}}});
       toast('Producto actualizado'+(enDia?' (también en el día abierto)':''))}
     else{const r=db.collection('productos').doc();await r.set({...d,id:r.id,activo:true});toast('Producto creado')}
     resetProd()}catch(er){toast(errMsg(er),true)}});
 $('#fMas').addEventListener('submit',async e=>{e.preventDefault();if(!abierta)return;const p=prods[$('#mProd').value];if(!p)return;const c=num($('#mCant').value);
   const cur=abierta.stock&&abierta.stock[p.id];
-  try{await db.doc('jornadas/'+abierta.id).update({stock:{[p.id]:{nombre:p.nombre,precio:num(p.precio),cant:num(cur&&cur.cant)+c}}});e.target.reset();toast(`Se sumaron ${c} de ${p.nombre}`)}catch(er){toast(errMsg(er),true)}});
+  try{await db.doc('jornadas/'+abierta.id).update({stock:{[p.id]:{nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cant:num(cur&&cur.cant)+c}}});e.target.reset();toast(`Se sumaron ${c} de ${p.nombre}`)}catch(er){toast(errMsg(er),true)}});
 function renderCfg(){if(document.activeElement!==$('#gNom'))$('#gNom').value=cfg.grupo||''}
 $('#fCfg').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;
   try{await db.doc('config/general').set({grupo:$('#gNom').value.trim()});document.activeElement.blur();toast('Guardado')}catch(er){toast(errMsg(er),true)}});
