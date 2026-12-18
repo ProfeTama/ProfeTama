@@ -25,6 +25,11 @@ h1{font-size:clamp(28px,6vw,42px);font-weight:700}
 .kpis div{display:flex;flex-direction:column}
 .kpis small{font-size:13px;opacity:.8}
 .kpis b{font:700 22px Outfit,sans-serif}
+.card.barCaja{background:light-dark(#fff4e8,#2a1d10);border:2px solid var(--org)}
+.bcRow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.bcRow small{display:block;font-size:14px}.bcRow b{font:700 28px Outfit,sans-serif;display:block;line-height:1.15}
+.bcBtns{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 260px}.bcBtns button{flex:1 1 140px;font-size:16px;padding:13px 10px}
+#cierre{border:3px solid var(--org)}
 .kpis .kCaja{background:rgba(255,255,255,.18);border-radius:10px;padding:2px 10px}
 nav{display:flex;gap:4px;margin-top:14px}
 nav a{flex:1 1 0;text-align:center;padding:12px 8px;border-radius:12px 12px 0 0;color:#10223a;text-decoration:none;font-weight:600;min-height:44px}
@@ -147,6 +152,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
 <main class="wrap">
 <!-- VENDER -->
 <section id="vender">
+  <div class="card barCaja" style="display:none"></div>
   <div id="inicio" class="card" style="display:none">
     <h2>Empezar el día: lo que reciben</h2>
     <div class="form">
@@ -224,6 +230,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
   <div class="card" id="ctas"></div>
   <div class="sub" role="tablist"><button data-rv="dia" class="on">Por día</button><button data-rv="grupo">Por grupo</button><button data-rv="todos">Todos los grupos</button><button data-rv="stock">📦 Stock</button></div>
   <div id="rvDia">
+    <div class="card barCaja" style="display:none"></div>
     <div class="card">
       <div class="form">
         <label>Día<select id="rDia"></select></label>
@@ -232,7 +239,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
     </div>
     <div id="rep"></div>
     <div id="cierre" class="card" style="display:none">
-      <h2>Cerrar el día: lo que dejan</h2>
+      <h2>🔒 Cierre del día y arqueo final</h2><p class="mut" style="margin-top:-6px">Cuenten la plata y la mercadería que dejan, y toquen “Cerrar el día” al final.</p>
       <h3>1. Plata</h3>
       <div class="form">
         <label>Efectivo contado en la caja<input id="cEf" type="number" inputmode="numeric" min="0"></label>
@@ -461,7 +468,7 @@ function renderTop(){
   $('#titulo').textContent=titulo();
   const r=calc(abierta,ventas);
   $('#estado').textContent=abierta?`Día abierto · ${jGrupo(abierta)} · ${fTxt(abierta.fecha)} desde las ${hm(abierta.inicio)}`:'No hay un día abierto'+(ultimoCierre()?` · último cierre: ${jGrupo(ultimoCierre())} el ${fTxt(ultimoCierre().fecha)}`:'');
-  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);$('#kCc').textContent=m(abierta?r.cc:0);$('#kCaja').textContent=m(abierta?r.esperado:0);
+  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);$('#kCc').textContent=m(abierta?r.cc:0);$('#kCaja').textContent=m(abierta?r.esperado:0);renderBarCaja();
   const al=alertas(),c=$('#chipAl');c.style.display=al.length?'inline-block':'none';c.textContent=`⚠️ ${al.length} ${al.length===1?'producto se está':'productos se están'} quedando sin stock`;
   const b=$('#alertas');b.style.display=al.length?'block':'none';b.innerHTML=al.length?`⚠️ <b>Poco stock:</b> ${esc(al.slice(0,6).map(alTxt).join(' · '))}${al.length>6?` y ${al.length-6} más`:''}`:''}
 
@@ -675,7 +682,7 @@ function renderRep(){
     <div class="stats">
       <div class="stat"><small>Recibieron en la caja</small><b>${m(j.fondo)}</b>${j.fondoDijeron!=null&&recCaja(j)?`<br><small class="bad">el cierre anterior decía ${m(j.fondoDijeron)}</small>`:''}</div>
       <div class="stat"><small>+ Ventas en efectivo</small><b>${m(r.ef)}</b></div>${r.cobEf?`<div class="stat"><small>+ Cobros de cuentas en efectivo</small><b>${m(r.cobEf)}</b><br><small>${esc(r.cobros.filter(c=>c.medio==='efectivo').map(c=>c.cliente).join(', '))}</small></div>`:''}
-      <div class="stat hi"><small>Debería haber</small><b>${m(r.esperado)}</b></div>
+      <div class="stat hi"><small>Debería haber</small><b>${m(r.esperado)}</b></div>${(()=>{const A=Object.values(j.arqueos||{}).filter(Boolean).sort((a,b)=>a.at-b.at);return A.length?`<div class="mut" style="font-size:14px;margin-top:10px;width:100%"><b>Arqueos:</b> ${A.map(a=>`${hm(a.at)} contaron ${m(a.contado)} (<span class="${a.contado-a.esperado<0?'bad':'ok'}">${difTxt(a.contado-a.esperado)}</span>)`).join(' · ')}</div>`:''})()}
       ${c&&c.efectivoContado!=null?`<div class="stat"><small>Contaron</small><b>${m(c.efectivoContado)}</b><br><span class="${c.efectivoContado-r.esperado<0?'bad':'ok'}">${difTxt(c.efectivoContado-r.esperado)}</span></div>
       <div class="stat"><small>Dejan al próximo grupo</small><b>${m(c.dejan)}</b></div>
       <div class="stat or"><small>Se rinde al fondo común</small><b>${m(c.rinden)}</b></div>`:''}
@@ -909,6 +916,28 @@ $('#provDet').addEventListener('click',async e=>{const p=provs[provSel];if(!p)re
   const dm=e.target.closest('[data-delmov]');if(dm){const x=movs.find(y=>y.id===dm.dataset.delmov);if(!x)return;
     modal(`<h3>Borrar ${x.tipo==='compra'?'compra':'pago'} de ${m(x.importe)}</h3><p class="mut">${esc(fTxt(x.fecha))}${x.detalle?' · '+esc(x.detalle):''}</p>${x.tipo==='compra'?'<p class="warn">Si esa compra sumó mercadería al stock, la mercadería no se descuenta.</p>':''}<div class="row"><button class="pri" id="dmOk">Borrar</button><button data-close>Cancelar</button></div>`);
     $('#dmOk').onclick=async()=>{closeModal();try{await db.doc('movs/'+x.id).delete();toast('Borrado')}catch(er){toast(errMsg(er),true)}}}});
+
+const RHASH='#reportes';
+/* ---------- arqueo y cierre: accesos visibles ---------- */
+const ultArq=j=>Object.values((j&&j.arqueos)||{}).filter(Boolean).sort((a,b)=>b.at-a.at)[0]||null;
+function renderBarCaja(){const r=abierta?calc(abierta,ventas):null,aq=ultArq(abierta);
+  document.querySelectorAll('.barCaja').forEach(bc=>{bc.style.display=abierta?'':'none';if(!abierta){bc.innerHTML='';return}
+    bc.innerHTML=`<div class="bcRow"><div><small>💵 Tiene que haber en la caja</small><b>${m(r.esperado)}</b><small class="mut">${aq?`Último arqueo ${hm(aq.at)}: contaron ${m(aq.contado)} · <span class="${aq.contado-aq.esperado<0?'bad':'ok'}">${difTxt(aq.contado-aq.esperado)}</span>`:'Todavía no hicieron arqueo'}</small></div><div class="bcBtns"><button class="blue" data-arq>💵 Arqueo de caja</button><button class="pri" data-cerrar>🔒 Cerrar el día</button></div></div>`})}
+function arqueo(){if(!abierta)return;const j=abierta,r=calc(j,ventas),arqs=Object.values(j.arqueos||{}).filter(Boolean).sort((a,b)=>b.at-a.at);
+  modal(`<h3 style="margin-top:0">💵 Arqueo de caja</h3><p class="mut" style="margin-top:0;font-size:14px">Cuenten la plata en efectivo que hay en la caja y escríbanla acá. <b>No cierra el día</b>: pueden hacerlo las veces que quieran.</p>
+  <table><tbody><tr><td>Recibieron al empezar</td><td class="n">${m(j.fondo)}</td></tr><tr><td>+ Ventas en efectivo</td><td class="n">${m(r.ef)}</td></tr>${r.cobEf?`<tr><td>+ Cobros de cuentas en efectivo</td><td class="n">${m(r.cobEf)}</td></tr>`:''}<tr><td><b>Tiene que haber</b></td><td class="n"><b>${m(r.esperado)}</b></td></tr></tbody></table>
+  <label style="margin-top:12px">Plata contada en la caja<input id="aqC" type="number" inputmode="numeric" min="0"></label>
+  <p id="aqD" style="font-size:22px;font-weight:700;margin:10px 0;min-height:1.2em"></p>
+  <div class="row"><button class="pri" id="aqOk" style="flex:1">Anotar arqueo</button><button data-close>Cerrar</button></div>
+  ${arqs.length?`<h4 style="margin:16px 0 4px">Arqueos de hoy</h4>${arqs.map(a=>`<div class="mut" style="font-size:14px">${hm(a.at)} · contaron ${m(a.contado)} (tenía que haber ${m(a.esperado)}) · <span class="${a.contado-a.esperado<0?'bad':'ok'}">${difTxt(a.contado-a.esperado)}</span></div>`).join('')}`:''}`);
+  $('#aqC').focus();
+  $('#aqC').oninput=()=>{const v=$('#aqC').value;if(v===''){$('#aqD').textContent='';return}const d=num(v)-r.esperado;$('#aqD').innerHTML=Math.abs(d)<0.5?'<span class="ok">✅ Está justo</span>':`<span class="${d<0?'bad':'ok'}">${d<0?'⚠️ ':''}${difTxt(d)}</span>`};
+  $('#aqOk').onclick=async()=>{const v=$('#aqC').value;if(v===''){toast('Escribí cuánta plata contaron',true);$('#aqC').focus();return}
+    const at=Date.now(),a={at,contado:num(v),esperado:r.esperado};$('#aqOk').disabled=true;
+    try{await db.doc('jornadas/'+j.id).update({arqueos:{[String(at)]:a}});closeModal();toast('Arqueo anotado: '+difTxt(a.contado-a.esperado))}catch(e){$('#aqOk').disabled=false;toast(errMsg(e),true)}}}
+function irCierre(){if(!abierta)return;location.hash=RHASH;const t=document.querySelector('[data-rv="dia"]');if(t)t.click();elegido=true;$('#rDia').value=abierta.id;selDia(abierta.id);
+  setTimeout(()=>{const c=$('#cierre');if(c&&c.style.display!=='none'){c.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('#cEf').focus({preventScroll:true}),500)}},150)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-arq]'))arqueo();else if(e.target.closest('[data-cerrar]'))irCierre()});
 
 /* ---------- PDF ---------- */
 const libs=['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js'];
