@@ -492,7 +492,7 @@ const recVal=j=>sum(difRec(j).filter(d=>d.cant<d.dijeron),d=>(d.dijeron-d.cant)*
 const recCaja=j=>j.fondoDijeron!=null?num(j.fondo)-num(j.fondoDijeron):0;
 function recTexto(R){const D=recDifs(R),dc=R.fondoDijeron!=null?R.fondo-R.fondoDijeron:0,L=[];
   L.push(`*${titulo()}: lo que recibimos*`);L.push(`${R.grupo?R.grupo+' · ':''}${diaTxt(R.fecha)} · contado a las ${R.hora}${R.resp?' · '+R.resp:''}`);if(R.prev)L.push(`Para: ${R.prev} (cierre del ${fTxt(R.prevFecha)})`);L.push('');
-  if(!D.length&&!dc)L.push('✅ Todo coincide con lo que dejaron.');
+  if(!D.length&&!dc)L.push(R.items.some(i=>i.dijeron!=null)||R.fondoDijeron!=null?'No encontramos diferencias con lo que nos pasaron.':'Todavía no tenemos lo que dejaron, así que no pudimos comparar.');
   else{L.push('⚠️ *Diferencias encontradas antes de empezar a vender:*');D.forEach(i=>{const x=i.cant-i.dijeron;L.push(`• ${i.nombre}: según el cierre ${nf(i.dijeron)}${i.unidad?' '+i.unidad:''}, contamos ${nf(i.cant)} → ${x<0?'faltan '+nf(-x):'sobran '+nf(x)}`)});
     if(dc)L.push(`• Plata en la caja: según el cierre ${tx0(m(R.fondoDijeron))}, contamos ${tx0(m(R.fondo))} → ${dc<0?'faltan '+tx0(m(-dc)):'sobran '+tx0(m(dc))}`)}
   if(R.nota){L.push('');L.push('Nota: '+R.nota)}
@@ -661,7 +661,7 @@ function renderRep(){
   ${true?`<div class="card">${j.sinInfoPrev?'<p class="warn" style="margin-top:0"><b>⏳ El grupo anterior todavía no pasó el stock.</b> Cuando lo pase, cargalo con el botón de abajo y se calculan las diferencias.</p>':''}
     <h3>Diferencias al recibir${j.prevGrupoNombre?' de '+esc(j.prevGrupoNombre):''}</h3>
     ${recCaja(j)?`<p class="bad" style="margin-top:0">Caja: el cierre anterior decía ${m(j.fondoDijeron)} y contaron ${m(j.fondo)}.</p>`:''}
-    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Según el cierre</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:Object.values(j.stock||{}).some(x=>x.dijeron!=null)?'<p class="ok" style="margin-top:0">El stock coincidió con el cierre anterior.</p>':j.sinInfoPrev?'':'<p class="mut" style="margin-top:0">No cargaron lo que dijo el grupo anterior.</p>'}
+    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Según el cierre</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:Object.values(j.stock||{}).some(x=>x.dijeron!=null)?'<p class="mut" style="margin-top:0">No hay diferencias en los productos que pasó el grupo anterior.</p>':j.sinInfoPrev?'':'<p class="mut" style="margin-top:0">No se cargó lo que dejó el grupo anterior, así que no se puede comparar.</p>'}
     ${j.difRecibido?`<p style="margin-bottom:0"><b>Qué anotaron:</b> ${esc(j.difRecibido)}</p>`:''}
     <div class="row" style="margin-top:12px"><button class="sm pri" data-recedit>✏️ Cargar o corregir lo que dijo el grupo anterior</button></div>
     <div class="row" style="margin-top:8px"><button class="sm" data-recwa>Texto para el grupo anterior</button><button class="sm" data-recpdf>PDF para el grupo anterior</button></div>
@@ -890,7 +890,7 @@ function pdfDia({j,vs,r}){
 function pdfRec(R0){const D=recDifs(R0),dc=R0.fondoDijeron!=null?R0.fondo-R0.fondoDijeron:0;
   const{doc,W,base,fin}=nuevoPDF('Lo que recibimos'+(R0.prev?' de '+R0.prev:''),`${titulo()}${R0.grupo?' · '+R0.grupo:''} · ${diaTxt(R0.fecha)} · contado a las ${R0.hora}`,(R0.resp?'Contaron: '+R0.resp:'')+(R0.prev?(R0.resp?' · ':'')+'Cierre de '+R0.prev+' del '+fTxt(R0.prevFecha):''));
   let y=40;doc.setFont('helvetica','bold');doc.setFontSize(13);
-  if(!D.length&&!dc){doc.setTextColor(30,130,70);doc.text('Todo coincide con lo que dejaron.',14,y);y+=6}
+  if(!D.length&&!dc){doc.setTextColor(90,107,128);doc.text(R.items.some(i=>i.dijeron!=null)||R.fondoDijeron!=null?'No encontramos diferencias con lo que nos pasaron.':'Todavía no tenemos lo que dejaron, así que no pudimos comparar.',14,y);y+=6}
   else{doc.setTextColor(...C.red);doc.text(tx0('Diferencias encontradas antes de empezar a vender'),14,y);y+=3;
     const body=D.map(i=>[tx0(i.nombre+(i.unidad?' ('+i.unidad+')':'')),nf(i.dijeron),nf(i.cant),i.cant<i.dijeron?'Faltan '+nf(i.dijeron-i.cant):'Sobran '+nf(i.cant-i.dijeron)]);
     if(dc)body.push(['Plata en la caja',M(R0.fondoDijeron),M(R0.fondo),dc<0?'Faltan '+M(-dc):'Sobran '+M(dc)]);

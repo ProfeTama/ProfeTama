@@ -352,7 +352,7 @@ function recDifs(R){return R.items.filter(i=>i.dijeron!=null&&Math.abs(i.cant-i.
 const sg=x=>(x>0?'+':'')+nf(x);
 function recTexto(R){const D=recDifs(R),dc=R.fondoDijeron!=null?R.fondo-R.fondoDijeron:0,L=[];
   L.push(`*Kiosco${cfg.grupo?' · '+cfg.grupo:''}: lo que recibimos*`);L.push(`${diaTxt(R.fecha)} · contado a las ${R.hora}${R.resp?' · '+R.resp:''}`);L.push('');
-  if(!D.length&&!dc)L.push('✅ Todo coincide con lo que nos dijeron.');
+  if(!D.length&&!dc)L.push(R.items.some(i=>i.dijeron!=null)||R.fondoDijeron!=null?'No encontramos diferencias con lo que nos pasaron.':'Todavía no tenemos lo que dejaron, así que no pudimos comparar.');
   else{L.push('⚠️ *Diferencias encontradas antes de empezar a vender:*');D.forEach(i=>{const x=i.cant-i.dijeron;L.push(`• ${i.nombre}: nos dijeron ${nf(i.dijeron)}${i.unidad?' '+i.unidad:''}, contamos ${nf(i.cant)} → ${x<0?'faltan '+nf(-x):'sobran '+nf(x)}`)});
     if(dc)L.push(`• Plata en la caja: nos dijeron ${tx0(m(R.fondoDijeron))}, contamos ${tx0(m(R.fondo))} → ${dc<0?'faltan '+tx0(m(-dc)):'sobran '+tx0(m(dc))}`)}
   if(R.nota){L.push('');L.push('Nota: '+R.nota)}
@@ -371,7 +371,7 @@ function pdfRec(R){const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4
   doc.setFontSize(12);doc.setFont('helvetica','normal');doc.text(tx0(`${cfg.grupo?'Kiosco · '+cfg.grupo+' · ':''}${diaTxt(R.fecha)} · contado a las ${R.hora}`),14,22);if(R.resp)doc.text(tx0('Contaron: '+R.resp),14,27.5);
   const base={theme:'grid',styles:{fontSize:10,cellPadding:2,textColor:ink},headStyles:{fillColor:ink,textColor:255},margin:{left:14,right:14}},R_={halign:'right'};
   let y=40;doc.setFont('helvetica','bold');doc.setFontSize(13);
-  if(!D.length&&!dc){doc.setTextColor(30,130,70);doc.text('Todo coincide con lo que nos dijeron.',14,y);y+=6}
+  if(!D.length&&!dc){doc.setTextColor(90,107,128);doc.text(R.items.some(i=>i.dijeron!=null)||R.fondoDijeron!=null?'No encontramos diferencias con lo que nos pasaron.':'Todavía no tenemos lo que dejaron, así que no pudimos comparar.',14,y);y+=6}
   else{doc.setTextColor(...red);doc.text(tx0('Diferencias encontradas antes de empezar a vender'),14,y);y+=3;
     const body=D.map(i=>[tx0(i.nombre+(i.unidad?' ('+i.unidad+')':'')),nf(i.dijeron),nf(i.cant),i.cant<i.dijeron?'Faltan '+nf(i.dijeron-i.cant):'Sobran '+nf(i.cant-i.dijeron)]);
     if(dc)body.push(['Plata en la caja',tx0(m(R.fondoDijeron)),tx0(m(R.fondo)),dc<0?'Faltan '+tx0(m(-dc)):'Sobran '+tx0(m(dc))]);
@@ -533,7 +533,7 @@ function renderRep(){
   ${true?`<div class="card">
     <h3>Diferencias al recibir el stock</h3>${j.sinInfoPrev?'<p class="warn" style="margin-top:0"><b>⏳ El grupo anterior todavía no pasó el stock.</b> Cuando lo pase, cargalo con el botón de abajo y se calculan las diferencias.</p>':''}
     ${j.fondoDijeron!=null&&num(j.fondoDijeron)!==num(j.fondo)?`<p class="bad" style="margin-top:0">Caja: les dijeron ${m(j.fondoDijeron)} y contaron ${m(j.fondo)}.</p>`:''}
-    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Les dijeron</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:Object.values(j.stock||{}).some(x=>x.dijeron!=null)?'<p class="ok" style="margin-top:0">El stock coincidió con lo que dijo el grupo anterior.</p>':j.sinInfoPrev?'':'<p class="mut" style="margin-top:0">No cargaron lo que dijo el grupo anterior.</p>'}
+    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Les dijeron</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:Object.values(j.stock||{}).some(x=>x.dijeron!=null)?'<p class="mut" style="margin-top:0">No hay diferencias en los productos que pasó el grupo anterior.</p>':j.sinInfoPrev?'':'<p class="mut" style="margin-top:0">No se cargó lo que dejó el grupo anterior, así que no se puede comparar.</p>'}
     ${j.difRecibido?`<p style="margin-bottom:0"><b>Qué anotaron:</b> ${esc(j.difRecibido)}</p>`:''}
     <div class="row" style="margin-top:12px"><button class="sm pri" data-recedit>✏️ Cargar o corregir lo que dijo el grupo anterior</button></div>
     <div class="row" style="margin-top:8px"><button class="sm" data-recwa>Texto para el grupo anterior</button><button class="sm" data-recpdf>PDF para el grupo anterior</button></div>
