@@ -233,10 +233,10 @@ tfoot td{font-weight:700;border-bottom:0}
         <form id="fProd" class="form">
           <input type="hidden" id="pId">
           <label>Nombre<input id="pNom" required></label>
-          <label>Precio de venta<input id="pPre" type="number" inputmode="numeric" min="0" required></label>
+          <label class="pv">Precio de venta<input id="pPre" type="number" inputmode="numeric" min="0" required></label>
           <label>Costo<input id="pCos" type="number" inputmode="numeric" min="0" placeholder="Por unidad, o por botella si es por trago"></label>
           <label style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="pCub" style="width:auto"> Sin costo: ya se pagó con otra actividad (todo lo que se venda es ganancia)</label>
-          <label>Se vende por<select id="pModo"><option value="u">Unidad (lo que se cuenta es lo que se vende)</option><option value="f">Por trago o porción: el stock se cuenta aparte (ej. botellas)</option></select></label>
+          <label>Se vende por<select id="pModo"><option value="u">Unidad (lo que se cuenta es lo que se vende)</option><option value="f">Por trago o porción: el stock se cuenta aparte (ej. botellas)</option><option value="i">No se vende: insumo para preparar (solo se controla el stock)</option></select></label>
           <label class="fr">Se cuenta en<input id="pUni" placeholder="Ej: botella"></label>
                     <label>Aclaración<input id="pNota" placeholder="Ej: se vende por trago"></label>
           <div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pCancel" style="display:none">Cancelar</button><button type="button" id="pDel" style="display:none">Quitar</button></div>
@@ -313,7 +313,7 @@ function calc(j,vs){
     const pt=partes(v),tot=num(v.total)||1,fe=pt.ef/tot;r.ef+=pt.ef;r.tr+=pt.tr;r.qr+=pt.qr;if(pt.ef)r.nEf++;if(pt.tr)r.nTr++;if(pt.qr)r.nQr++;if(v.medio==='mixto')r.nMix++;if(pt.tr||pt.qr)r.transf.push(v);
     for(const i of v.items||[]){const p=r.prod[i.id]||(r.prod[i.id]={id:i.id,nombre:i.nombre,precio:num(i.precio),recibido:0,vendido:0,ef:0,tr:0,monto:0});
       const c=num(i.cant),$$=c*num(i.precio);p.vendido+=c;p.monto+=$$;p.ef+=$$*fe;p.tr+=$$*(1-fe);r.unid+=c}}
-  for(const p of Object.values(r.prod)){const s0=st[p.id];p.aparte=ap(p.id,s0);p.unidad=un(p.id,s0);p.quedan=p.aparte?p.recibido:p.recibido-p.vendido;p.contado=rest[p.id]!=null;p.dejan=p.contado?num(rest[p.id]):p.quedan;p.usado=p.aparte?Math.round((p.recibido-p.dejan)*100)/100:p.vendido;p.dif=p.aparte?0:p.dejan-p.quedan;const s=st[p.id];p.cubierto=s&&s.cubierto!=null?!!s.cubierto:!!(prods[p.id]&&prods[p.id].cubierto);p.costo=p.cubierto?0:s&&num(s.costo)?num(s.costo):num(prods[p.id]&&prods[p.id].costo);p.conCosto=p.cubierto||p.costo>0;p.costoTot=p.aparte?(p.contado?p.usado*p.costo:0):p.vendido*p.costo;p.gan=p.monto-p.costoTot;r.costo+=p.costoTot;if(p.vendido&&!p.conCosto)r.sinCosto.push(p.nombre);if(p.aparte&&p.vendido&&!p.contado&&!p.cubierto)r.sinCierre.push(p.nombre)}
+  for(const p of Object.values(r.prod)){const s0=st[p.id];p.insumo=(s0x=>s0x&&s0x.insumo!=null?!!s0x.insumo:!!(prods[p.id]&&prods[p.id].insumo))(st[p.id]);p.aparte=p.insumo||ap(p.id,s0);p.unidad=un(p.id,s0);p.quedan=p.aparte?p.recibido:p.recibido-p.vendido;p.contado=rest[p.id]!=null;p.dejan=p.contado?num(rest[p.id]):p.quedan;p.usado=p.aparte?Math.round((p.recibido-p.dejan)*100)/100:p.vendido;p.dif=p.aparte?0:p.dejan-p.quedan;const s=st[p.id];p.cubierto=s&&s.cubierto!=null?!!s.cubierto:!!(prods[p.id]&&prods[p.id].cubierto);p.costo=p.cubierto?0:s&&num(s.costo)?num(s.costo):num(prods[p.id]&&prods[p.id].costo);p.conCosto=p.cubierto||p.costo>0;p.costoTot=p.insumo?0:p.aparte?(p.contado?p.usado*p.costo:0):p.vendido*p.costo;p.gan=p.monto-p.costoTot;r.costo+=p.costoTot;if(p.vendido&&!p.conCosto)r.sinCosto.push(p.nombre);if(p.aparte&&p.vendido&&!p.contado&&!p.cubierto)r.sinCierre.push(p.nombre)}
   r.ganancia=r.total-r.costo;
   r.esperado=num(j&&j.fondo)+r.ef;
   r.transf.sort((a,b)=>a.at-b.at);
@@ -339,7 +339,7 @@ function renderInicio(){
   const have=new Set([...box.querySelectorAll('[data-si]')].map(i=>i.dataset.si));
   if(l.length===have.size&&l.every(p=>have.has(p.id)))return;
   const prev={},prevD={};box.querySelectorAll('[data-si]').forEach(i=>prev[i.dataset.si]=i.value);box.querySelectorAll('[data-sd]').forEach(i=>prevD[i.dataset.sd]=i.value);
-  box.innerHTML=l.map(p=>`<div class="stockin dos"><span>${esc(p.nombre)} <small class="mut">${m(p.precio)}${p.aparte?' · en '+esc(p.unidad||'unidades')+' (0,5 = media)':''}</small><small class="bad" data-dd="${esc(p.id)}"></small></span><input type="number" inputmode="decimal" step="any" min="0" placeholder="—" data-sd="${esc(p.id)}" value="${esc(prevD[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que dice el grupo anterior"><input type="number" inputmode="decimal" step="any" min="0" placeholder="0" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que cuentan"></div>`).join('');difsInicio()}
+  box.innerHTML=l.map(p=>`<div class="stockin dos"><span>${esc(p.nombre)} <small class="mut">${p.insumo?'insumo':m(p.precio)}${p.aparte?' · en '+esc(p.unidad||'unidades')+' (0,5 = media)':''}</small><small class="bad" data-dd="${esc(p.id)}"></small></span><input type="number" inputmode="decimal" step="any" min="0" placeholder="—" data-sd="${esc(p.id)}" value="${esc(prevD[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que dice el grupo anterior"><input type="number" inputmode="decimal" step="any" min="0" placeholder="0" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que cuentan"></div>`).join('');difsInicio()}
 function difRec(j){return Object.values(j.stock||{}).filter(x=>x.dijeron!=null&&Math.abs(num(x.cant)-num(x.dijeron))>1e-9).map(x=>({nombre:x.nombre,dijeron:num(x.dijeron),cant:num(x.cant)}))}
 function difsInicio(){let n=0;document.querySelectorAll('[data-sd]').forEach(d=>{const id=d.dataset.sd,c=document.querySelector(`[data-si="${CSS.escape(id)}"]`),o=document.querySelector(`[data-dd="${CSS.escape(id)}"]`);let t='';if(d.value!==''){const x=num(c&&c.value)-num(d.value);if(Math.abs(x)>1e-9){n++;t=x<0?` · faltan ${nf(-x)}`:` · sobran ${nf(x)}`}}if(o)o.textContent=t});const fd=$('#iFondoD').value,dc=fd===''?0:num($('#iFondo').value)-num(fd);const e=$('#iDifTxt'),t=[];if(n)t.push(`${n===1?'1 producto no coincide':n+' productos no coinciden'}`);if(dc)t.push(`en la caja ${dc<0?'faltan '+m(-dc):'sobran '+m(dc)}`);e.style.display=t.length?'':'none';e.textContent=t.length?`Diferencias con lo que dijo el grupo anterior: ${t.join(' y ')}. Anotá abajo qué pasó y mandáselo.`:''}
 $('#iStock').addEventListener('input',difsInicio);$('#iFondo').addEventListener('input',difsInicio);$('#iFondoD').addEventListener('input',difsInicio);
@@ -385,7 +385,7 @@ $('#iPdf').addEventListener('click',e=>bajarRec(recForm(),e.currentTarget));
 $('#iOk').addEventListener('click',async()=>{
   if(!db||abierta||abriendo)return;
   const fecha=$('#iFecha').value||hoy(),hh=$('#iHora').value||ahoraHM();
-  const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:c,aparte:!!p.aparte,unidad:p.unidad||''};const d=document.querySelector(`[data-sd="${CSS.escape(p.id)}"]`);if(d&&d.value!=='')stock[p.id].dijeron=num(d.value)});
+  const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:c,aparte:!!p.aparte,insumo:!!p.insumo,unidad:p.unidad||''};const d=document.querySelector(`[data-sd="${CSS.escape(p.id)}"]`);if(d&&d.value!=='')stock[p.id].dijeron=num(d.value)});
   const go=async()=>{if(abriendo)return;abriendo=true;$('#iOk').disabled=true;$('#iOk').textContent='Abriendo…';try{await db.collection('jornadas').add({fecha,inicio:ts(fecha,hh),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,difRecibido:$('#iDif').value.trim(),...($('#iFondoD').value!==''?{fondoDijeron:num($('#iFondoD').value)}:{}),estado:'abierta'});
     $('#iResp').value='';$('#iFondo').value='';$('#iFondoD').value='';document.querySelectorAll('[data-si],[data-sd]').forEach(i=>i.value='');$('#iDif').value='';difsInicio();$('#iFecha').value='';$('#iHora').value='';elegido=false;toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}abriendo=false;$('#iOk').disabled=false;$('#iOk').textContent='Empezar a vender'};
   if(!n){modal(`<h3>No cargaste stock</h3><p>Todos los productos quedan en 0. ¿Empezar igual?</p><div class="row"><button class="pri" id="okI">Empezar igual</button><button data-close>Volver</button></div>`);$('#okI').onclick=()=>{closeModal();go()}}else go()});
@@ -394,7 +394,7 @@ $('#iOk').addEventListener('click',async()=>{
 function renderPOS(){
   renderInicio();if(!abierta)return;
   const r=calc(abierta,ventas),q=$('#buscar').value.trim().toLowerCase();
-  const l=ordenProd(r).filter(p=>!q||String(p.nombre).toLowerCase().includes(q));
+  const l=ordenProd(r).filter(p=>!p.insumo).filter(p=>!q||String(p.nombre).toLowerCase().includes(q));
   $('#prods').innerHTML=l.length?l.map(p=>{const left=p.aparte?1:p.quedan-(ticket[p.id]||0);return `<button class="prod ${left<=0?'agot':left<=3?'low':''}" data-add="${esc(p.id)}">${ticket[p.id]?`<i>${ticket[p.id]}</i>`:''}<b>${esc(p.nombre)}</b>${prods[p.id]&&prods[p.id].nota?`<small>${esc(prods[p.id].nota)}</small>`:''}<span>${m(p.precio)}</span><small>${p.aparte?'Stock: '+nf(p.recibido)+' '+esc(p.unidad||'u.')+(ticket[p.id]||p.vendido?' · '+(p.vendido+(ticket[p.id]||0))+' vendidos':''):left<=0?'Sin stock':'Quedan '+left}</small></button>`}).join(''):'<div class="empty" style="grid-column:1/-1">Ningún producto coincide.</div>';
   renderTicket()}
 function tItems(){const st=(abierta&&abierta.stock)||{};return Object.entries(ticket).filter(([id,c])=>c>0&&st[id]).map(([id,c])=>({id,nombre:st[id].nombre,precio:num(st[id].precio),cant:c}))}
@@ -503,7 +503,7 @@ function renderRep(){
   <div class="card">
     <h3>Stock: lo que recibieron y lo que dejan</h3>
     <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Recibieron</th><th class="n">Vendieron</th>${cerr?'<th class="n">Dejan</th><th class="n">Dif.</th>':'<th class="n">Quedan</th>'}</tr></thead><tbody>
-    ${P.map(p=>`<tr><td>${esc(p.nombre)}${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, aparte de las ventas</small>`:''}</td><td class="n">${nf(p.recibido)}</td><td class="n">${p.aparte?(cerr?`${nf(p.usado)} usadas`:'—')+`<br><small class="mut">${p.vendido} vendidos</small>`:p.vendido}</td>${cerr?`<td class="n"><b>${nf(p.dejan)}</b></td><td class="n ${p.dif?'bad':'ok'}">${p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK'}</td>`:`<td class="n">${p.aparte?'al cerrar':nf(p.quedan)}</td>`}</tr>`).join('')}
+    ${P.map(p=>`<tr><td>${esc(p.nombre)}${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, ${p.insumo?' · insumo, no se vende':', aparte de las ventas'}</small>`:''}</td><td class="n">${nf(p.recibido)}</td><td class="n">${p.aparte?(cerr?`${nf(p.usado)} usadas`:'—')+(p.insumo?'':`<br><small class="mut">${p.vendido} vendidos</small>`):p.vendido}</td>${cerr?`<td class="n"><b>${nf(p.dejan)}</b></td><td class="n ${p.dif?'bad':'ok'}">${p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK'}</td>`:`<td class="n">${p.aparte?'al cerrar':nf(p.quedan)}</td>`}</tr>`).join('')}
     </tbody></table></div>
     ${cerr&&difs.length?`<p class="bad" style="margin-bottom:0">Hay ${difs.length} productos donde lo que dejan no coincide con lo que debería quedar.</p>`:''}
   </div>
@@ -521,7 +521,7 @@ function renderRep(){
   ${c&&c.obs?`<div class="card"><h3>Observaciones</h3><p style="margin:0">${esc(c.obs)}</p></div>`:''}`;
   $('#cierre').style.display=cerr?'none':'block';
   if(!cerr){
-    const box=$('#cStock');if(box.dataset.j!==j.id||box.children.length!==P.length){box.dataset.j=j.id;box.innerHTML=P.map(p=>`<div class="stockin"><span>${esc(p.nombre)} <small class="mut">${p.aparte?`recibieron ${nf(p.recibido)} ${esc(p.unidad||'')} · <b>contá cuántas quedan</b>`:`debería quedar: <span data-qs="${esc(p.id)}">${nf(p.quedan)}</span>`}</small></span><input type="number" inputmode="decimal" step="any" min="0" data-rs="${esc(p.id)}" data-ap="${p.aparte?1:''}" placeholder="${p.aparte?'?':nf(p.quedan)}" aria-label="Dejan de ${esc(p.nombre)}"></div>`).join('')}
+    const box=$('#cStock');if(box.dataset.j!==j.id||box.children.length!==P.length){box.dataset.j=j.id;box.innerHTML=P.map(p=>`<div class="stockin"><span>${esc(p.nombre)} <small class="mut">${p.aparte?`recibieron ${nf(p.recibido)} ${esc(p.unidad||'')} · <b>contá cuántas quedan</b>`:`debería quedar: <span data-qs="${esc(p.id)}">${nf(p.quedan)}</span>`}</small></span><input type="number" inputmode="decimal" step="any" min="0" data-rs="${esc(p.id)}" data-ap="${p.aparte&&p.recibido>0?1:''}" placeholder="${p.aparte?'?':nf(p.quedan)}" aria-label="Dejan de ${esc(p.nombre)}"></div>`).join('')}
     else P.forEach(p=>{const s=box.querySelector(`[data-qs="${CSS.escape(p.id)}"]`);if(s)s.textContent=nf(p.quedan);const i=box.querySelector(`[data-rs="${CSS.escape(p.id)}"]`);if(i&&!p.aparte)i.placeholder=nf(p.quedan)});
     if(!$('#cHora').value)$('#cHora').value=ahoraHM();
     calcCierre()}}
@@ -592,7 +592,7 @@ function armarPDF({j,vs,r}){
   doc.autoTable({...base,startY:y,body:caja,columnStyles:{1:{...R,fontStyle:'bold'}},didParseCell:h=>{if(h.row.index>=5)h.cell.styles.textColor=org}});
   y=sec(cerr?'Stock: lo que recibieron y lo que dejan':'Stock',doc.lastAutoTable.finalY+10);
   doc.autoTable({...base,startY:y,head:[['Producto','Recibieron','Vendieron',...(cerr?['Dejan','Diferencia']:['Quedan'])]],
-    body:P.map(p=>[tx(p.nombre)+(p.aparte?` (en ${p.unidad||'unidades'})`:''),nf(p.recibido),p.aparte?(cerr?`${nf(p.usado)} usadas · ${p.vendido} vendidos`:`${p.vendido} vendidos`):p.vendido,...(cerr?[nf(p.dejan),p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK']:[p.aparte?'al cerrar':nf(p.quedan)])]),
+    body:P.map(p=>[tx(p.nombre)+(p.aparte?` (en ${p.unidad||'unidades'}${p.insumo?', insumo':''})`:''),nf(p.recibido),p.aparte?(cerr?`${nf(p.usado)} usadas`+(p.insumo?'':` · ${p.vendido} vendidos`):(p.insumo?'—':`${p.vendido} vendidos`)):p.vendido,...(cerr?[nf(p.dejan),p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK']:[p.aparte?'al cerrar':nf(p.quedan)])]),
     columnStyles:{1:R,2:R,3:R,4:R},didParseCell:h=>{if(h.section==='body'&&h.column.index===4&&h.cell.raw!=='OK'&&h.cell.raw!=='—')h.cell.styles.textColor=[196,50,28]}});
   if(RD.length||j.difRecibido){y=sec('Diferencias al recibir el stock',doc.lastAutoTable.finalY+10);
     if(RD.length)doc.autoTable({...base,startY:y,head:[['Producto','Les dijeron','Contaron','Diferencia']],body:RD.map(d=>[tx(d.nombre),nf(d.dijeron),nf(d.cant),(d.cant>d.dijeron?'+':'')+nf(d.cant-d.dijeron)]),columnStyles:{1:R,2:R,3:{...R,textColor:[196,50,28]}}});
@@ -607,28 +607,28 @@ function armarPDF({j,vs,r}){
 /* ---------- productos ---------- */
 function renderProd(){
   const l=lista();
-  $('#tProd tbody').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b>${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, aparte</small>`:''}${p.nota?`<br><small class="mut">${esc(p.nota)}</small>`:''}</td><td class="n">${m(p.precio)}</td><td class="n">${p.cubierto?'$ 0<br><small class="mut">ya pagado</small>':p.costo?m(p.costo):'<span class="warn">falta</span>'}</td><td class="n">${p.cubierto?m(p.precio):p.costo&&!p.aparte?m(num(p.precio)-num(p.costo)):''}</td><td><button class="sm" data-edit="${esc(p.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">Todavía no hay productos. Cargá el primero con el formulario.</td></tr>';
+  $('#tProd tbody').innerHTML=l.length?l.map(p=>`<tr><td><b>${esc(p.nombre)}</b>${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, ${p.insumo?'insumo: no se vende':'aparte'}</small>`:''}${p.nota?`<br><small class="mut">${esc(p.nota)}</small>`:''}</td><td class="n">${p.insumo?'—':m(p.precio)}</td><td class="n">${p.cubierto?'$ 0<br><small class="mut">ya pagado</small>':p.costo?m(p.costo):'<span class="warn">falta</span>'}</td><td class="n">${p.cubierto?m(p.precio):p.costo&&!p.aparte?m(num(p.precio)-num(p.costo)):''}</td><td><button class="sm" data-edit="${esc(p.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">Todavía no hay productos. Cargá el primero con el formulario.</td></tr>';
   const s=$('#mProd'),v=s.value;s.innerHTML='<option value="">Elegí…</option>'+l.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');s.value=v;
   $('#agregar').style.display=abierta?'block':'none'}
-function modoProd(){const f=$('#pModo').value==='f';document.querySelectorAll('#fProd .fr').forEach(e=>e.style.display=f?'block':'none')}
+function modoProd(){const md=$('#pModo').value,f=md!=='u',i=md==='i';document.querySelectorAll('#fProd .fr').forEach(e=>e.style.display=f?'block':'none');$('#fProd .pv').style.display=i?'none':'';$('#pPre').required=!i;$('#pUni').placeholder=i?'Ej: frasco, paquete, sobre':'Ej: botella'}
 $('#pModo').addEventListener('change',modoProd);
 function resetProd(){$('#fProd').reset();modoProd();$('#pId').value='';$('#pfTit').textContent='Nuevo producto';$('#pCancel').style.display='none';$('#pDel').style.display='none'}
 $('#pCancel').addEventListener('click',resetProd);
 $('#tProd').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;const p=prods[b.dataset.edit];if(!p)return;
-  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pModo').value=p.aparte?'f':'u';$('#pUni').value=p.unidad||'';$('#pNota').value=p.nota||'';$('#pCub').checked=!!p.cubierto;modoProd();$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
+  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pModo').value=p.insumo?'i':p.aparte?'f':'u';$('#pUni').value=p.unidad||'';$('#pNota').value=p.nota||'';$('#pCub').checked=!!p.cubierto;modoProd();$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
 $('#pDel').addEventListener('click',async()=>{const id=$('#pId').value;if(!id)return;try{await db.doc('productos/'+id).update({activo:false});resetProd();toast('Producto quitado')}catch(e){toast(errMsg(e),true)}});
 $('#fProd').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;const id=$('#pId').value;
-  const fr=$('#pModo').value==='f';
-  const d={nombre:$('#pNom').value.trim(),precio:num($('#pPre').value),costo:num($('#pCos').value),aparte:fr,unidad:fr?($('#pUni').value.trim()||'botella'):'',nota:$('#pNota').value.trim(),cubierto:$('#pCub').checked};if(d.cubierto)d.costo=0;
+  const md=$('#pModo').value,fr=md!=='u',ins=md==='i';
+  const d={nombre:$('#pNom').value.trim(),precio:ins?0:num($('#pPre').value),costo:num($('#pCos').value),aparte:fr,insumo:ins,unidad:fr?($('#pUni').value.trim()||(ins?'unidad':'botella')):'',nota:$('#pNota').value.trim(),cubierto:$('#pCub').checked};if(d.cubierto)d.costo=0;
   try{if(id){await db.doc('productos/'+id).update(d);
       const enDia=abierta&&abierta.stock&&abierta.stock[id];
-      if(enDia)await db.doc('jornadas/'+abierta.id).update({stock:{[id]:{nombre:d.nombre,precio:d.precio,costo:d.costo,cubierto:d.cubierto,aparte:d.aparte,unidad:d.unidad}}});
+      if(enDia)await db.doc('jornadas/'+abierta.id).update({stock:{[id]:{nombre:d.nombre,precio:d.precio,costo:d.costo,cubierto:d.cubierto,aparte:d.aparte,insumo:d.insumo,unidad:d.unidad}}});
       toast('Producto actualizado'+(enDia?' (también en el día abierto)':''))}
     else{const r=db.collection('productos').doc();await r.set({...d,id:r.id,activo:true});toast('Producto creado')}
     resetProd()}catch(er){toast(errMsg(er),true)}});
 $('#fMas').addEventListener('submit',async e=>{e.preventDefault();if(!abierta)return;const p=prods[$('#mProd').value];if(!p)return;const c=num($('#mCant').value);
   const cur=abierta.stock&&abierta.stock[p.id];
-  try{await db.doc('jornadas/'+abierta.id).update({stock:{[p.id]:{nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:num(cur&&cur.cant)+c,aparte:!!p.aparte,unidad:p.unidad||''}}});e.target.reset();toast(`Se sumaron ${nf(c)} de ${p.nombre}`)}catch(er){toast(errMsg(er),true)}});
+  try{await db.doc('jornadas/'+abierta.id).update({stock:{[p.id]:{nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:num(cur&&cur.cant)+c,aparte:!!p.aparte,insumo:!!p.insumo,unidad:p.unidad||''}}});e.target.reset();toast(`Se sumaron ${nf(c)} de ${p.nombre}`)}catch(er){toast(errMsg(er),true)}});
 function renderCfg(){if(document.activeElement!==$('#gNom'))$('#gNom').value=cfg.grupo||''}
 $('#fCfg').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;
   try{await db.doc('config/general').set({grupo:$('#gNom').value.trim()});document.activeElement.blur();toast('Guardado')}catch(er){toast(errMsg(er),true)}});
