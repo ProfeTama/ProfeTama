@@ -25,6 +25,7 @@ h1{font-size:clamp(28px,6vw,42px);font-weight:700}
 .kpis div{display:flex;flex-direction:column}
 .kpis small{font-size:13px;opacity:.8}
 .kpis b{font:700 22px Outfit,sans-serif}
+.kpis .kCaja{background:rgba(255,255,255,.18);border-radius:10px;padding:2px 10px}
 nav{display:flex;gap:4px;margin-top:14px}
 nav a{flex:1 1 0;text-align:center;padding:12px 8px;border-radius:12px 12px 0 0;color:#10223a;text-decoration:none;font-weight:600;min-height:44px}
 nav a.on{background:var(--bg);color:var(--ink)}
@@ -132,6 +133,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
       <div><small>Efectivo</small><b id="kEf">$ 0</b></div>
       <div><small>Transf. / QR</small><b id="kTr">$ 0</b></div>
       <div><small>Cta. corriente</small><b id="kCc">$ 0</b></div>
+      <div class="kCaja"><small>💵 Plata en caja</small><b id="kCaja">$ 0</b></div>
     </div>
   </div>
   <nav>
@@ -458,7 +460,7 @@ function renderTop(){
   $('#titulo').textContent=titulo();
   const r=calc(abierta,ventas);
   $('#estado').textContent=abierta?`Día abierto · ${jGrupo(abierta)} · ${fTxt(abierta.fecha)} desde las ${hm(abierta.inicio)}`:'No hay un día abierto'+(ultimoCierre()?` · último cierre: ${jGrupo(ultimoCierre())} el ${fTxt(ultimoCierre().fecha)}`:'');
-  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);$('#kCc').textContent=m(abierta?r.cc:0);
+  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);$('#kCc').textContent=m(abierta?r.cc:0);$('#kCaja').textContent=m(abierta?r.esperado:0);
   const al=alertas(),c=$('#chipAl');c.style.display=al.length?'inline-block':'none';c.textContent=`⚠️ ${al.length} ${al.length===1?'producto se está':'productos se están'} quedando sin stock`;
   const b=$('#alertas');b.style.display=al.length?'block':'none';b.innerHTML=al.length?`⚠️ <b>Poco stock:</b> ${esc(al.slice(0,6).map(alTxt).join(' · '))}${al.length>6?` y ${al.length-6} más`:''}`:''}
 
