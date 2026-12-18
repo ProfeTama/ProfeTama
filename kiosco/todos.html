@@ -420,7 +420,7 @@ function calc(j,vs){
     const pt=partes(v),tot=num(v.total)||1,fe=pt.ef/tot;r.ef+=pt.ef;r.tr+=pt.tr;r.qr+=pt.qr;if(pt.ef)r.nEf++;if(pt.tr)r.nTr++;if(pt.qr)r.nQr++;if(v.medio==='mixto')r.nMix++;if(pt.tr||pt.qr)r.transf.push(v);
     for(const i of v.items||[]){const p=r.prod[i.id]||(r.prod[i.id]={id:i.id,nombre:i.nombre,precio:num(i.precio),cant0:0,ing:0,recibido:0,vendido:0,ef:0,tr:0,monto:0});
       const c=num(i.cant),$$=c*num(i.precio);p.vendido+=c;p.monto+=$$;p.ef+=$$*fe;p.tr+=$$*(1-fe);r.unid+=c}}
-  for(const p of Object.values(r.prod)){const s=st[p.id];p.insumo=(s0x=>s0x&&s0x.insumo!=null?!!s0x.insumo:!!(prods[p.id]&&prods[p.id].insumo))(st[p.id]);p.aparte=p.insumo||ap(p.id,s);p.unidad=un(p.id,s);p.quedan=p.aparte?p.recibido:p.recibido-p.vendido;p.contado=rest[p.id]!=null;p.dejan=p.contado?num(rest[p.id]):p.quedan;p.usado=p.aparte?Math.round((p.recibido-p.dejan)*100)/100:p.vendido;p.dif=p.aparte?0:Math.round((p.dejan-p.quedan)*100)/100;
+  for(const p of Object.values(r.prod)){const s=st[p.id];p.insumo=(s0x=>s0x&&s0x.insumo!=null?!!s0x.insumo:!!(prods[p.id]&&prods[p.id].insumo))(st[p.id]);p.sinStock=!!(prods[p.id]&&prods[p.id].sinStock);p.aparte=p.insumo||p.sinStock||ap(p.id,s);p.unidad=un(p.id,s);p.quedan=p.aparte?p.recibido:p.recibido-p.vendido;p.contado=rest[p.id]!=null;p.dejan=p.contado?num(rest[p.id]):p.quedan;p.usado=p.aparte?Math.round((p.recibido-p.dejan)*100)/100:p.vendido;p.dif=p.aparte?0:Math.round((p.dejan-p.quedan)*100)/100;
     p.cubierto=s&&s.cubierto!=null?!!s.cubierto:!!(prods[p.id]&&prods[p.id].cubierto);p.costo=p.cubierto?0:s&&num(s.costo)?num(s.costo):num(prods[p.id]&&prods[p.id].costo);p.conCosto=p.cubierto||p.costo>0;
     p.costoTot=p.insumo?0:p.aparte?(p.contado?p.usado*p.costo:0):p.vendido*p.costo;p.gan=p.monto-p.costoTot;r.costo+=p.costoTot;if(p.vendido&&!p.conCosto)r.sinCosto.push(p.nombre);if(p.aparte&&p.vendido&&!p.contado&&!p.cubierto)r.sinCierre.push(p.nombre)}
   r.ganancia=r.total-r.costo;
@@ -443,7 +443,7 @@ function stockAhora(){const out={};
   const e=esperadoSist(),hay=!!ultimoCierre()||pendientes().length;if(!hay)return null;
   for(const p of lista())out[p.id]={hay:e[p.id]||0,aparte:!!p.aparte,unidad:p.unidad||''};return out}
 function alertas(){const s=stockAhora();if(!s)return[];const out=[];
-  for(const p of lista()){const x=s[p.id];if(!x)continue;if(abierta&&x.aparte)continue;const min=minDe(p);if(x.hay<=min&&min>0)out.push({p,hay:x.hay,min,unidad:x.aparte?x.unidad:''})}
+  for(const p of lista()){const x=s[p.id];if(!x||p.sinStock)continue;if(abierta&&x.aparte)continue;const min=minDe(p);if(x.hay<=min&&min>0)out.push({p,hay:x.hay,min,unidad:x.aparte?x.unidad:''})}
   return out.sort((a,b)=>a.hay-b.hay)}
 const alTxt=a=>`${a.p.nombre} (${a.hay<=0?'sin stock':'quedan '+nf(a.hay)+(a.unidad?' '+a.unidad:'')})`;
 
@@ -474,7 +474,7 @@ function renderInicio(){
   const key=l.map(p=>p.id+':'+(hay?nf(e[p.id]||0):'-')).join('|');
   if(box.dataset.k===key)return;
   const prev={};box.querySelectorAll('[data-si]').forEach(i=>prev[i.dataset.si]=i.value);box.dataset.k=key;
-  box.innerHTML=l.map(p=>{const s=hay?nf(e[p.id]||0):'—';return `<div class="stockin dos"><span>${esc(p.nombre)} <small class="mut">${p.insumo?'insumo':m(p.precio)}${p.aparte?' · en '+esc(p.unidad||'unidades')+' (0,5 = media)':''}</small><small class="bad" data-dd="${esc(p.id)}"></small></span><b style="text-align:center" data-ss="${esc(p.id)}">${s}</b><input type="number" inputmode="decimal" step="any" min="0" placeholder="${hay?s.replace(/\./g,'').replace(',','.'):'0'}" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que cuentan"></div>`}).join('');difsInicio()}
+  box.innerHTML=l.map(p=>{const s=hay?nf(e[p.id]||0):'—';return `<div class="stockin dos"${p.sinStock?' style="display:none"':''}><span>${esc(p.nombre)} <small class="mut">${p.insumo?'insumo':m(p.precio)}${p.aparte?' · en '+esc(p.unidad||'unidades')+' (0,5 = media)':''}</small><small class="bad" data-dd="${esc(p.id)}"></small></span><b style="text-align:center" data-ss="${esc(p.id)}">${s}</b><input type="number" inputmode="decimal" step="any" min="0" placeholder="${hay?s.replace(/\./g,'').replace(',','.'):'0'}" data-si="${esc(p.id)}" value="${esc(prev[p.id]||'')}" aria-label="${esc(p.nombre)}: lo que cuentan"></div>`}).join('');difsInicio()}
 function contadoInicio(id){const e=esperadoSist(),hay=!!ultimoCierre()||pendientes().length>0,i=document.querySelector(`[data-si="${CSS.escape(id)}"]`);return i&&i.value!==''?num(i.value):(hay?(e[id]||0):0)}
 function difsInicio(){const e=esperadoSist(),hay=!!ultimoCierre()||pendientes().length>0;let n=0;
   document.querySelectorAll('[data-si]').forEach(i=>{const id=i.dataset.si,o=document.querySelector(`[data-dd="${CSS.escape(id)}"]`);let t='';if(hay&&i.value!==''){const x=num(i.value)-(e[id]||0);if(Math.abs(x)>1e-9){n++;t=x<0?` · faltan ${nf(-x)}`:` · sobran ${nf(x)}`}}if(o)o.textContent=t});
@@ -543,7 +543,7 @@ function renderPOS(){
   renderInicio();if(!abierta)return;
   const r=calc(abierta,ventas),q=$('#buscar').value.trim().toLowerCase();
   const l=ordenProd(r).filter(p=>!p.insumo).filter(p=>!q||String(p.nombre).toLowerCase().includes(q));
-  $('#prods').innerHTML=l.length?l.map(p=>{const left=p.aparte?1:p.quedan-(ticket[p.id]||0),min=minDe(prods[p.id]);return `<button class="prod ${left<=0?'agot':left<=min?'low':''}" data-add="${esc(p.id)}">${ticket[p.id]?`<i>${ticket[p.id]}</i>`:''}<b>${esc(p.nombre)}</b>${prods[p.id]&&prods[p.id].nota?`<small>${esc(prods[p.id].nota)}</small>`:''}<span>${m(p.precio)}</span><small>${p.aparte?'Stock: '+nf(p.recibido)+' '+esc(p.unidad||'u.')+(ticket[p.id]||p.vendido?' · '+(p.vendido+(ticket[p.id]||0))+' vendidos':''):left<=0?'Sin stock':(left<=min?'⚠️ ':'')+'Quedan '+nf(left)}</small></button>`}).join(''):'<div class="empty" style="grid-column:1/-1">Ningún producto coincide.</div>';
+  $('#prods').innerHTML=l.length?l.map(p=>{const left=p.aparte?1:p.quedan-(ticket[p.id]||0),min=minDe(prods[p.id]);return `<button class="prod ${left<=0?'agot':left<=min?'low':''}" data-add="${esc(p.id)}">${ticket[p.id]?`<i>${ticket[p.id]}</i>`:''}<b>${esc(p.nombre)}</b>${prods[p.id]&&prods[p.id].nota?`<small>${esc(prods[p.id].nota)}</small>`:''}<span>${m(p.precio)}</span><small>${p.sinStock?(p.vendido+(ticket[p.id]||0)?(p.vendido+(ticket[p.id]||0))+' vendidos':''):p.aparte?'Stock: '+nf(p.recibido)+' '+esc(p.unidad||'u.')+(ticket[p.id]||p.vendido?' · '+(p.vendido+(ticket[p.id]||0))+' vendidos':''):left<=0?'Sin stock':(left<=min?'⚠️ ':'')+'Quedan '+nf(left)}</small></button>`}).join(''):'<div class="empty" style="grid-column:1/-1">Ningún producto coincide.</div>';
   renderTicket()}
 function tItems(){const st=(abierta&&abierta.stock)||{};return Object.entries(ticket).filter(([id,c])=>c>0&&st[id]).map(([id,c])=>({id,nombre:st[id].nombre,precio:num(st[id].precio),cant:c}))}
 function renderTicket(){
@@ -673,7 +673,7 @@ function renderRep(){
   ${c&&c.obs?`<div class="card"><h3>Observaciones</h3><p style="margin:0">${esc(c.obs)}</p></div>`:''}`;
   $('#cierre').style.display=cerr?'none':'block';
   if(!cerr){
-    const box=$('#cStock');if(box.dataset.j!==j.id||box.children.length!==P.length){box.dataset.j=j.id;box.innerHTML=P.map(p=>`<div class="stockin"><span>${esc(p.nombre)} <small class="mut">${p.aparte?`recibieron ${nf(p.recibido)} ${esc(p.unidad||'')} · <b>contá cuántas quedan</b>`:`debería quedar: <span data-qs="${esc(p.id)}">${nf(p.quedan)}</span>`}</small></span><input type="number" inputmode="decimal" step="any" min="0" data-rs="${esc(p.id)}" data-ap="${p.aparte&&p.recibido>0?1:''}" placeholder="${p.aparte?'?':nf(p.quedan)}" aria-label="Dejan de ${esc(p.nombre)}"></div>`).join('')}
+    const box=$('#cStock');if(box.dataset.j!==j.id||box.children.length!==P.length){box.dataset.j=j.id;box.innerHTML=P.map(p=>`<div class="stockin"${p.sinStock?' style="display:none"':''}><span>${esc(p.nombre)} <small class="mut">${p.aparte?`recibieron ${nf(p.recibido)} ${esc(p.unidad||'')} · <b>contá cuántas quedan</b>`:`debería quedar: <span data-qs="${esc(p.id)}">${nf(p.quedan)}</span>`}</small></span><input type="number" inputmode="decimal" step="any" min="0" data-rs="${esc(p.id)}" data-ap="${p.aparte&&p.recibido>0?1:''}" placeholder="${p.aparte?'?':nf(p.quedan)}" aria-label="Dejan de ${esc(p.nombre)}"></div>`).join('')}
     else P.forEach(p=>{const s=box.querySelector(`[data-qs="${CSS.escape(p.id)}"]`);if(s)s.textContent=nf(p.quedan);const i=box.querySelector(`[data-rs="${CSS.escape(p.id)}"]`);if(i&&!p.aparte)i.placeholder=nf(p.quedan)});
     if(!$('#cHora').value)$('#cHora').value=ahoraHM();
     calcCierre()}}
@@ -780,10 +780,10 @@ function renderStock(){
   $('#stFuente').textContent=abierta?`Día abierto de ${jGrupo(abierta)}: lo recibido + lo que entró − lo vendido.`:uc?`Según el cierre de ${jGrupo(uc)} del ${fTxt(uc.fecha)}${pendientes().length?' + la mercadería que entró después':''}.`:'Todavía no hay ningún cierre: el stock se carga cuando el primer grupo empiece el día.';
   $('#ingDonde').textContent=abierta?`Como hay un día abierto, se suma al stock de ${jGrupo(abierta)}.`:'Se suma a lo que va a recibir el próximo grupo.';
   if(!s){tb.innerHTML='<tr><td colspan="4" class="mut">Sin datos de stock todavía.</td></tr>'}
-  else{const rows=lista().map(p=>{const x=s[p.id]||{hay:0,aparte:!!p.aparte,unidad:p.unidad||''};return{p,x}}).sort((a,b)=>(al.has(b.p.id)-al.has(a.p.id))||a.p.nombre.localeCompare(b.p.nombre,'es'));
+  else{const rows=lista().filter(p=>!p.sinStock).map(p=>{const x=s[p.id]||{hay:0,aparte:!!p.aparte,unidad:p.unidad||''};return{p,x}}).sort((a,b)=>(al.has(b.p.id)-al.has(a.p.id))||a.p.nombre.localeCompare(b.p.nombre,'es'));
     tb.innerHTML=rows.map(({p,x})=>{const min=minDe(p),open=abierta&&x.aparte,st=open?'<span class="mut">se cuenta al cerrar</span>':x.hay<=0?'<span class="st-sin">Sin stock</span>':x.hay<=min?'<span class="st-poco">⚠️ Poco</span>':'<span class="st-ok">OK</span>';
       return `<tr><td>${esc(p.nombre)}${x.aparte?`<br><small class="mut">en ${esc(x.unidad||'unidades')}</small>`:''}</td><td class="n"><b>${nf(x.hay)}</b></td><td class="n">${nf(min)}</td><td>${st}</td></tr>`}).join('')}
-  const sp=$('#ingProd'),v=sp.value;sp.innerHTML='<option value="">Elegí…</option>'+lista().map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');sp.value=v;
+  const sp=$('#ingProd'),v=sp.value;sp.innerHTML='<option value="">Elegí…</option>'+lista().filter(p=>!p.sinStock).map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');sp.value=v;
   const il=[...ingresos].sort((a,b)=>b.at-a.at).slice(0,15);
   $('#ingList').innerHTML=il.length?il.map(i=>`<div class="tk" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(fTxt(i.fecha))} · ${esc(Object.values(i.items||{}).map(x=>nf(x.cant)+' '+x.nombre).join(', '))}<br><small class="mut">${esc(i.origen||'')}${i.jornadaId?' · durante el día de '+esc(i.grupoNombre||''):i.aplicado?' · ya lo recibió el grupo siguiente':' · lo recibe el próximo grupo'}</small></span><span></span></div>`).join(''):'Todavía no entró mercadería.'}
 async function ingresar(items,origen,extra){
@@ -811,7 +811,7 @@ function renderProvs(){
 $('#provTab').addEventListener('click',e=>{const r=e.target.closest('[data-prov]');if(!r)return;provSel=r.dataset.prov;renderProvs();$('#provDet').scrollIntoView({behavior:'smooth',block:'start'})});
 $('#fProv').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;const n=$('#pvNom').value.trim();if(!n)return;
   try{const r=db.collection('proveedores').doc();await r.set({id:r.id,nombre:n,contacto:$('#pvCon').value.trim(),activo:true});provSel=r.id;e.target.reset();toast('Proveedor agregado')}catch(er){toast(errMsg(er),true)}});
-function itRow(){return `<div class="itrow"><select data-ip><option value="">Producto…</option>${lista().map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select><input data-ic type="number" inputmode="decimal" step="any" min="0" placeholder="Cant."><input data-iu type="number" inputmode="numeric" min="0" placeholder="Costo c/u"><button type="button" data-ix aria-label="Quitar">✕</button></div>`}
+function itRow(){return `<div class="itrow"><select data-ip><option value="">Producto…</option>${lista().filter(p=>!p.sinStock).map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select><input data-ic type="number" inputmode="decimal" step="any" min="0" placeholder="Cant."><input data-iu type="number" inputmode="numeric" min="0" placeholder="Costo c/u"><button type="button" data-ix aria-label="Quitar">✕</button></div>`}
 $('#provDet').addEventListener('click',async e=>{const p=provs[provSel];if(!p)return;
   if(e.target.closest('#pvCompra')){
     modal(`<h3 style="margin-top:0">Compra a ${esc(p.nombre)}</h3><div class="form"><label>Fecha<input id="mcF" type="date" value="${hoy()}"></label><label>N° de factura o remito<input id="mcC"></label><label>Importe total<input id="mcI" type="number" inputmode="numeric" min="0" placeholder="Si lo dejás vacío, suma los productos"></label></div>
