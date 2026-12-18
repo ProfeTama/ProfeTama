@@ -131,6 +131,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
       <div><small>Vendido hoy</small><b id="kTot">$ 0</b></div>
       <div><small>Efectivo</small><b id="kEf">$ 0</b></div>
       <div><small>Transf. / QR</small><b id="kTr">$ 0</b></div>
+      <div><small>Cta. corriente</small><b id="kCc">$ 0</b></div>
     </div>
   </div>
   <nav>
@@ -457,7 +458,7 @@ function renderTop(){
   $('#titulo').textContent=titulo();
   const r=calc(abierta,ventas);
   $('#estado').textContent=abierta?`Día abierto · ${jGrupo(abierta)} · ${fTxt(abierta.fecha)} desde las ${hm(abierta.inicio)}`:'No hay un día abierto'+(ultimoCierre()?` · último cierre: ${jGrupo(ultimoCierre())} el ${fTxt(ultimoCierre().fecha)}`:'');
-  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);
+  $('#kTot').textContent=m(abierta?r.total:0);$('#kEf').textContent=m(abierta?r.ef:0);$('#kTr').textContent=m(abierta?r.tr+r.qr:0);$('#kCc').textContent=m(abierta?r.cc:0);
   const al=alertas(),c=$('#chipAl');c.style.display=al.length?'inline-block':'none';c.textContent=`⚠️ ${al.length} ${al.length===1?'producto se está':'productos se están'} quedando sin stock`;
   const b=$('#alertas');b.style.display=al.length?'block':'none';b.innerHTML=al.length?`⚠️ <b>Poco stock:</b> ${esc(al.slice(0,6).map(alTxt).join(' · '))}${al.length>6?` y ${al.length-6} más`:''}`:''}
 
@@ -658,9 +659,9 @@ function renderRep(){
   </div>
   <div class="card">
     <h3>Lo vendido por producto</h3>
-    <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Efectivo</th><th class="n">Transf./QR</th><th class="n">Total</th><th class="n">Ganancia</th></tr></thead><tbody>
-    ${P.filter(p=>p.vendido).map(p=>`<tr><td>${esc(p.nombre)}</td><td class="n"><b>${p.vendido}</b></td><td class="n">${m(p.ef)}</td><td class="n">${m(p.tr)}</td><td class="n">${m(p.monto)}</td><td class="n">${p.conCosto?m(p.gan):'<span class="warn">sin costo</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Todavía no hay ventas.</td></tr>'}
-    </tbody><tfoot><tr><td>Total</td><td class="n">${r.unid}</td><td class="n">${m(r.ef)}</td><td class="n">${m(r.tr+r.qr)}</td><td class="n">${m(r.total)}</td><td class="n">${m(r.ganancia)}</td></tr></tfoot></table></div>
+    <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Cant.</th><th class="n">Efectivo</th><th class="n">Transf./QR</th>${r.cc?'<th class="n">Cta. cte.</th>':''}<th class="n">Total</th><th class="n">Ganancia</th></tr></thead><tbody>
+    ${P.filter(p=>p.vendido).map(p=>`<tr><td>${esc(p.nombre)}</td><td class="n"><b>${p.vendido}</b></td><td class="n">${m(p.ef)}</td><td class="n">${m(p.tr)}</td>${r.cc?`<td class="n">${m(p.cc||0)}</td>`:''}<td class="n">${m(p.monto)}</td><td class="n">${p.conCosto?m(p.gan):'<span class="warn">sin costo</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Todavía no hay ventas.</td></tr>'}
+    </tbody><tfoot><tr><td>Total</td><td class="n">${r.unid}</td><td class="n">${m(r.ef)}</td><td class="n">${m(r.tr+r.qr)}</td>${r.cc?`<td class="n">${m(r.cc)}</td>`:''}<td class="n">${m(r.total)}</td><td class="n">${m(r.ganancia)}</td></tr></tfoot></table></div>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Transferencias y QR</h3>${r.transf.length?`<span class="${pend.length?'warn':'ok'}">${pend.length?pend.length+' sin confirmar':'Todas confirmadas'}</span>`:''}</div>
