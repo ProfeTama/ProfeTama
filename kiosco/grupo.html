@@ -24,6 +24,8 @@ h1{font-size:clamp(28px,6vw,42px);font-weight:700}
 .kpis div{display:flex;flex-direction:column}
 .kpis small{font-size:13px;opacity:.8}
 .kpis b{font:700 22px Outfit,sans-serif}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.sub button{flex:1 1 0;padding:10px 4px;font-size:15px}.sub button.on{background:var(--deep);border-color:var(--deep);color:light-dark(#fff,#0b1726)}
+.st-ok{color:var(--ok);font-weight:600}.st-poco{color:var(--org);font-weight:700}.st-sin{color:var(--bad);font-weight:700}
 .kpis .kCaja{background:rgba(255,255,255,.18);border-radius:10px;padding:2px 10px}
 nav{display:flex;gap:4px;margin-top:14px}
 nav a{flex:1 1 0;text-align:center;padding:12px 8px;border-radius:12px 12px 0 0;color:#10223a;text-decoration:none;font-weight:600;min-height:44px}
@@ -200,6 +202,8 @@ tfoot td{font-weight:700;border-bottom:0}
 <!-- REPORTE -->
 <section id="reporte">
   <div class="card" id="ctas"></div>
+  <div class="sub" role="tablist"><button data-rv="dia" class="on">Reporte del día</button><button data-rv="stock">📦 Stock en existencia</button></div>
+  <div id="rvDia">
   <div class="card">
     <div class="form">
       <label>Día<select id="rDia"></select></label>
@@ -226,6 +230,8 @@ tfoot td{font-weight:700;border-bottom:0}
     <label style="margin-top:12px">Observaciones<textarea id="cObs" rows="2"></textarea></label>
     <button class="pri" id="cOk" style="width:100%;margin-top:14px">Cerrar el día</button>
   </div>
+  </div>
+  <div id="rvStock" style="display:none"><div id="repS"></div></div>
 </section>
 
 <!-- PRODUCTOS -->
@@ -246,7 +252,8 @@ tfoot td{font-weight:700;border-bottom:0}
           <label style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="pCub" style="width:auto"> Sin costo: ya se pagó con otra actividad (todo lo que se venda es ganancia)</label>
           <label>Se vende por<select id="pModo"><option value="u">Unidad (lo que se cuenta es lo que se vende)</option><option value="f">Por trago o porción: el stock se cuenta aparte (ej. botellas)</option><option value="i">No se vende: insumo para preparar (solo se controla el stock)</option></select></label>
           <label class="fr">Se cuenta en<input id="pUni" placeholder="Ej: botella"></label>
-                    <label>Aclaración<input id="pNota" placeholder="Ej: se vende por trago"></label>
+                    <label>Comprar cuando queden<input id="pMin" type="number" inputmode="decimal" min="0" step="any" placeholder="5 (1 si se cuenta aparte)"></label>
+          <label>Aclaración<input id="pNota" placeholder="Ej: se vende por trago"></label>
           <div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pCancel" style="display:none">Cancelar</button><button type="button" id="pDel" style="display:none">Quitar</button></div>
         </form>
       </div>
@@ -367,7 +374,7 @@ function recTexto(R){const D=recDifs(R),dc=R.fondoDijeron!=null?R.fondo-R.fondoD
   L.push('');L.push('*Lo que contamos:*');L.push('• Plata en la caja: '+tx0(m(R.fondo)));R.items.filter(i=>i.cant||i.dijeron).forEach(i=>L.push(`• ${i.nombre}: ${nf(i.cant)}${i.unidad?' '+i.unidad:''}`));
   return L.join('\n')}
 function tx0(s){return String(s??'').replace(/\u00a0|\u202f/g,' ')}
-function mostrarTexto(t){modal(`<h3 style="margin-top:0">Texto para WhatsApp</h3><p class="mut" style="margin-top:0;font-size:14px">Copialo y pegalo en el chat con el grupo anterior.</p><textarea id="waT" rows="12" readonly style="width:100%;font-size:14px">${esc(t)}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="waC" style="flex:1">Copiar</button><button data-close>Cerrar</button></div>`);
+function mostrarTexto(t,sub){modal(`<h3 style="margin-top:0">Texto para WhatsApp</h3><p class="mut" style="margin-top:0;font-size:14px">${sub||'Copialo y pegalo en el chat con el grupo anterior.'}</p><textarea id="waT" rows="12" readonly style="width:100%;font-size:14px">${esc(t)}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="waC" style="flex:1">Copiar</button><button data-close>Cerrar</button></div>`);
   $('#waC').onclick=async()=>{const a=$('#waT');try{await navigator.clipboard.writeText(t);toast('Copiado. Pegalo en WhatsApp')}catch(e){a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(_){}toast(ok?'Copiado. Pegalo en WhatsApp':'Mantené apretado el texto y tocá Copiar',!ok)}}}
 async function libsPDF(){if(!window.jspdf){libP=libP||load(libs[0]).then(()=>load(libs[1]));await libP}}
 async function guardarPDF(blob,name){const dl=await claude.use('downloads');if(!dl)throw{code:'unavailable'};await dl.save({filename:name,data:blob});toast('PDF listo')}
@@ -627,6 +634,48 @@ $('#cOk').addEventListener('click',()=>{
     try{await db.doc('jornadas/'+j.id).update({estado:'cerrada',cierre:{at:ts(j.fecha,$('#cHora').value||ahoraHM()),efectivoContado:ef,dejan:dej,rinden:ef-dej,restante,obs:$('#cObs').value.trim()}});
       $('#cEf').value='';$('#cDej').value='';$('#cObs').value='';$('#cHora').value='';toast('Día cerrado. Ya podés descargar el PDF')}catch(e){toast(errMsg(e),true)}}});
 
+const minDe=p=>p&&p.minimo!=null&&p.minimo!==''?num(p.minimo):(p&&(p.aparte||p.insumo)?1:5);
+const ultCerrada=()=>jornadas.filter(j=>j.estado==='cerrada'&&j.cierre).sort((a,b)=>num(b.cierre.at)-num(a.cierre.at))[0]||null;
+function stockAhora(){const out={};
+  if(abierta){const r=calc(abierta,ventas);for(const p of Object.values(r.prod))out[p.id]={hay:p.quedan,aparte:p.aparte,unidad:p.unidad};return out}
+  const uc=ultCerrada();if(!uc)return null;const r=calc(uc,[]);for(const p of Object.values(r.prod))out[p.id]={hay:p.dejan,aparte:p.aparte,unidad:p.unidad};return out}
+function fuenteStock(){const uc=ultCerrada();return abierta?'Día abierto: lo que recibieron + lo que llegó − lo vendido. Se actualiza con cada venta.':uc?`Según lo que dejaron al cerrar el ${fTxt(uc.fecha)}.`:''}
+document.querySelectorAll('[data-rv]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.rv;document.querySelectorAll('[data-rv]').forEach(x=>x.classList.toggle('on',x===b));$('#rvDia').style.display=v==='dia'?'':'none';$('#rvStock').style.display=v==='stock'?'':'none';renderStockRep()}));
+/* ---------- reporte: stock en existencia ---------- */
+function stockRows(){const s=stockAhora();if(!s)return null;
+  return lista().filter(p=>!p.sinStock&&!p.receta).map(p=>{const x=s[p.id]||{hay:0,aparte:!!(p.aparte||p.insumo),unidad:p.unidad||''};const hay=Math.round(num(x.hay)*100)/100,min=minDe(p);
+    return{p,hay,min,est:hay<=0?2:hay<=min?1:0,u:x.aparte||p.insumo?(x.unidad||p.unidad||''):'',ini:!!(abierta&&x.aparte)}}).sort((a,b)=>b.est-a.est||String(a.p.nombre).localeCompare(b.p.nombre,'es'))}
+const sTab=rows=>`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Hay</th><th class="n">Comprar si quedan</th><th>Estado</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.p.nombre)}</b>${r.u||r.ini?`<br><small class="mut">${r.u?'en '+esc(r.u):''}${r.u&&r.ini?' · ':''}${r.ini?'lo que había al empezar el día':''}</small>`:''}</td><td class="n"><b>${nf(r.hay)}</b></td><td class="n">${nf(r.min)}</td><td>${r.est===2?'<span class="st-sin">Sin stock</span>':r.est===1?'<span class="st-poco">🛒 Comprar</span>':'<span class="st-ok">OK</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+function renderStockRep(){const el=$('#repS');if(!el)return;const R=stockRows();
+  if(!R){el.innerHTML='<div class="card empty">Todavía no hay stock cargado: aparece cuando empiecen el primer día.</div>';return}
+  const C2=R.filter(r=>r.est),ok=R.filter(r=>!r.est),sin=R.filter(r=>r.est===2).length;
+  el.innerHTML=`<div class="card"><h2 style="margin-bottom:4px">📦 Stock en existencia</h2><p class="mut" style="margin-top:0">${esc(fuenteStock())}</p>
+  <div class="stats"><div class="stat"><small>Productos</small><b>${R.length}</b></div><div class="stat or"><small>🛒 Para comprar</small><b>${C2.length}</b></div><div class="stat"><small>De esos, sin stock</small><b>${sin}</b></div></div>
+  <div class="row" style="margin-top:12px"><button class="blue" id="sWa"${C2.length?'':' disabled'}>Lista para comprar (WhatsApp)</button><button id="sPdf">Descargar PDF</button></div>
+  <p class="mut" style="font-size:14px;margin-bottom:0">Se marca para comprar cuando queda esa cantidad o menos. Para cambiar el número de un producto: Productos → Editar → “Comprar cuando queden”.</p></div>
+  ${C2.length?`<div class="card"><h3 style="margin-top:0">🛒 Hay que comprar (${C2.length})</h3>${sTab(C2)}</div>`:'<div class="card"><p class="ok" style="margin:0"><b>✅ No falta nada por ahora.</b></p></div>'}
+  ${ok.length?`<div class="card"><h3 style="margin-top:0">✅ Hay suficiente (${ok.length})</h3>${sTab(ok)}</div>`:''}`}
+$('#repS').addEventListener('click',e=>{const R=stockRows();if(!R)return;
+  if(e.target.closest('#sWa')){const L=[`*🛒 Kiosco: para comprar* (${fTxt(hoy())})`,''];R.filter(r=>r.est).forEach(r=>L.push(`• ${r.p.nombre}: ${r.est===2?'sin stock':'quedan '+nf(r.hay)+(r.u?' '+r.u:'')}`));mostrarTexto(L.join('\n'),'Copialo y mandalo a quien hace las compras.')}
+  const b=e.target.closest('#sPdf');if(b)bajarStock(b,R)});
+async function bajarStock(btn,R){const t=btn.textContent;btn.disabled=true;btn.textContent='Armando…';
+  try{await libsPDF();const blob=pdfStock(R);const dl=await claude.use('downloads');if(!dl)throw{code:'unavailable'};await dl.save({filename:`stock-${hoy()}.pdf`,data:blob});toast('PDF listo')}
+  catch(e){if(e&&e.code==='declined'){}else if(e&&e.message==='lib'){libP=null;toast('No se pudo cargar el generador de PDF. Revisá internet.',true)}else if(e&&e.code==='host_unavailable')toast('Desde esta app no se pueden guardar archivos. Abrí la página en el navegador.',true);else toast('No se pudo descargar el PDF.',true)}
+  btn.disabled=false;btn.textContent=t}
+function pdfStock(R){const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();const sky=[79,179,232],ink=[16,34,58],red=[196,50,28],org=[230,100,10],okc=[22,128,61];
+  doc.setFillColor(...sky);doc.rect(0,0,W,30,'F');doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Kiosco de la pileta · Stock en existencia',14,14);
+  doc.setFontSize(10.5);doc.setFont('helvetica','normal');doc.text(doc.splitTextToSize(tx0(`${fTxt(hoy())} ${ahoraHM()} · ${fuenteStock()}`),W-28),14,21);
+  const base={theme:'grid',styles:{fontSize:10,cellPadding:2,textColor:ink},headStyles:{fillColor:ink,textColor:255},margin:{left:14,right:14}},Rr={halign:'right'},head=[['Producto','Hay','Comprar si quedan','Estado']];
+  const row=r=>[tx0(r.p.nombre+(r.u?' ('+r.u+')':'')),nf(r.hay),nf(r.min),r.est===2?'Sin stock':r.est===1?'Comprar':'OK'];
+  const col=h=>{if(h.section==='body'&&h.column.index===3){const v=h.cell.raw;h.cell.styles.fontStyle='bold';h.cell.styles.textColor=v==='Sin stock'?red:v==='Comprar'?org:okc}};
+  const C2=R.filter(r=>r.est),ok=R.filter(r=>!r.est);let y=40;
+  const sec=(t,c)=>{if(y>250){doc.addPage();y=18}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...c);doc.text(tx0(t),14,y);y+=3};
+  if(C2.length){sec(`Hay que comprar (${C2.length})`,red);doc.autoTable({...base,startY:y,head,body:C2.map(row),columnStyles:{1:Rr,2:Rr},didParseCell:col});y=doc.lastAutoTable.finalY+10}
+  else{sec('No falta nada por ahora.',okc);y+=8}
+  if(ok.length){sec(`Hay suficiente (${ok.length})`,ink);doc.autoTable({...base,startY:y,head,body:ok.map(row),columnStyles:{1:Rr,2:Rr},didParseCell:col})}
+  const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`Página ${i} de ${n}`,W-14,290,{align:'right'})}
+  return doc.output('blob')}
+
 /* ---------- PDF ---------- */
 const libs=['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js'];
 function load(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('lib'));document.head.appendChild(s)})}
@@ -684,11 +733,11 @@ $('#pModo').addEventListener('change',modoProd);
 function resetProd(){$('#fProd').reset();modoProd();$('#pId').value='';$('#pfTit').textContent='Nuevo producto';$('#pCancel').style.display='none';$('#pDel').style.display='none'}
 $('#pCancel').addEventListener('click',resetProd);
 $('#tProd').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;const p=prods[b.dataset.edit];if(!p)return;
-  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pModo').value=p.insumo?'i':p.aparte?'f':'u';$('#pUni').value=p.unidad||'';$('#pNota').value=p.nota||'';$('#pCub').checked=!!p.cubierto;modoProd();$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
+  $('#pId').value=p.id;$('#pNom').value=p.nombre;$('#pPre').value=p.precio;$('#pCos').value=p.costo||'';$('#pModo').value=p.insumo?'i':p.aparte?'f':'u';$('#pUni').value=p.unidad||'';$('#pNota').value=p.nota||'';$('#pMin').value=p.minimo!=null?p.minimo:'';$('#pCub').checked=!!p.cubierto;modoProd();$('#pfTit').textContent='Editar '+p.nombre;$('#pCancel').style.display='';$('#pDel').style.display='';$('#pNom').focus()});
 $('#pDel').addEventListener('click',async()=>{const id=$('#pId').value;if(!id)return;try{await db.doc('productos/'+id).update({activo:false});resetProd();toast('Producto quitado')}catch(e){toast(errMsg(e),true)}});
 $('#fProd').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;const id=$('#pId').value;
   const md=$('#pModo').value,fr=md!=='u',ins=md==='i';
-  const d={nombre:$('#pNom').value.trim(),precio:ins?0:num($('#pPre').value),costo:num($('#pCos').value),aparte:fr,insumo:ins,unidad:fr?($('#pUni').value.trim()||(ins?'unidad':'botella')):'',nota:$('#pNota').value.trim(),cubierto:$('#pCub').checked};if(d.cubierto)d.costo=0;
+  const d={nombre:$('#pNom').value.trim(),precio:ins?0:num($('#pPre').value),costo:num($('#pCos').value),aparte:fr,insumo:ins,unidad:fr?($('#pUni').value.trim()||(ins?'unidad':'botella')):'',nota:$('#pNota').value.trim(),cubierto:$('#pCub').checked,minimo:$('#pMin').value===''?null:num($('#pMin').value)};if(d.cubierto)d.costo=0;
   try{if(id){await db.doc('productos/'+id).update(d);
       const enDia=abierta&&abierta.stock&&abierta.stock[id];
       if(enDia)await db.doc('jornadas/'+abierta.id).update({stock:{[id]:{nombre:d.nombre,precio:d.precio,costo:d.costo,cubierto:d.cubierto,aparte:d.aparte,insumo:d.insumo,unidad:d.unidad}}});
@@ -703,10 +752,10 @@ $('#fCfg').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;
   try{await db.doc('config/general').set({grupo:$('#gNom').value.trim()});document.activeElement.blur();toast('Guardado')}catch(er){toast(errMsg(er),true)}});
 
 /* ---------- datos en vivo ---------- */
-function renderAll(){renderTop();renderPOS();renderUltimas();renderProd();renderRep()}
+function renderAll(){renderTop();renderPOS();renderUltimas();renderProd();renderRep();renderStockRep()}
 function subAbierta(){
   if(unA){unA();unA=null}ventas=[];
-  if(abierta)unA=db.collection('jornadas/'+abierta.id+'/ventas').onSnapshot(s=>{ventas=s.docs.map(d=>({...d.data(),id:d.id}));renderTop();renderPOS();renderUltimas();renderRep()},()=>toast('Se perdió la conexión con las ventas',true));
+  if(abierta)unA=db.collection('jornadas/'+abierta.id+'/ventas').onSnapshot(s=>{ventas=s.docs.map(d=>({...d.data(),id:d.id}));renderTop();renderPOS();renderUltimas();renderRep();renderStockRep()},()=>toast('Se perdió la conexión con las ventas',true));
   renderAll()}
 renderAll();
 (async()=>{
@@ -714,7 +763,7 @@ renderAll();
   try{db=window.claude&&await claude.use('db')}catch(_){db=null}
   if(!db){clearTimeout(timer);$('#estado').textContent='Sin conexión a los datos';aviso('Para usar el kiosco hay que abrir esta página con una cuenta de Claude que tenga acceso.');return}
   const fresh=s=>{if(!s.metadata.fromCache){ok=true;clearTimeout(timer);aviso('')}};
-  db.collection('productos').onSnapshot(s=>{fresh(s);prods={};for(const d of s.docs)prods[d.id]={...d.data(),id:d.id};renderPOS();renderProd()},()=>aviso('No se pudieron leer los productos.'));
+  db.collection('productos').onSnapshot(s=>{fresh(s);prods={};for(const d of s.docs)prods[d.id]={...d.data(),id:d.id};renderPOS();renderProd();renderStockRep()},()=>aviso('No se pudieron leer los productos.'));
   db.collection('cuentas').onSnapshot(s=>{cuentas=s.docs.map(d=>({...d.data(),id:d.id}));renderCtas()},()=>{});
   db.doc('borrador/inicio').onSnapshot(s=>{borr=s.exists?s.data():null;aplicarBorr()},()=>{});
   db.doc('config/general').onSnapshot(s=>{if(s.exists)cfg={...cfg,...s.data()};renderCfg();renderTop()},()=>{});
