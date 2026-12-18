@@ -85,7 +85,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 th{font-size:13px;color:var(--mut);font-weight:600}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tfoot td{font-weight:700;border-bottom:0}
-.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--org);font-weight:600}
+.chk{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-weight:500}.chk input{width:22px!important;height:22px;flex:none;margin:0}.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--org);font-weight:600}
 .mut{color:var(--mut)}
 .empty{padding:28px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px}
 .anul{text-decoration:line-through;color:var(--mut)}
@@ -136,6 +136,7 @@ tfoot td{font-weight:700;border-bottom:0}
       <label>Quiénes atienden<input id="iResp" placeholder="Nombres"></label>
       <label>Plata que cuentan en la caja<input id="iFondo" type="number" inputmode="numeric" min="0" placeholder="0"></label>
       <label>Plata que el grupo anterior dice que deja <small class="mut">(si lo pasaron)</small><input id="iFondoD" type="number" inputmode="numeric" min="0" placeholder="—"></label>
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="iSinInfo" style="width:auto"> El grupo anterior todavía no nos pasó el stock (lo cargamos después)</label>
     </div>
     <h3 style="margin-top:16px">Stock que reciben</h3>
     <p class="mut" style="margin:0 0 6px;font-size:14px">En <b>Dicen</b> anotá lo que el grupo anterior dice que deja (si lo pasaron). En <b>Contamos</b>, lo que ustedes cuentan. Con lo de <b>Contamos</b> se vende.</p>
@@ -150,7 +151,8 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="row"><button type="button" id="iWa" style="flex:1">Texto para WhatsApp</button><button type="button" id="iPdf" style="flex:1">PDF</button></div>
       </div>
     </div>
-    <button class="pri" id="iOk" style="width:100%;margin-top:14px">Empezar a vender</button>
+    <button type="button" id="iSave" style="width:100%;margin-top:14px">💾 Guardar lo cargado (sin empezar)</button><p class="mut" id="iSaveTxt" style="margin:6px 0 0;font-size:14px;text-align:center">Lo que cargues se guarda solo mientras escribís.</p>
+    <button class="pri" id="iOk" style="width:100%;margin-top:10px">Empezar a vender</button>
   </div>
   <div id="pos" class="grid2" style="display:none">
     <div>
@@ -381,13 +383,34 @@ function pdfRec(R){const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4
   doc.setFontSize(8);doc.setTextColor(120);doc.text(tx0('Generado al recibir, antes de la primera venta del día.'),14,290);
   return doc.output('blob')}
 $('#iWa').addEventListener('click',()=>mostrarTexto(recTexto(recForm())));
+
+/* ---------- borrador del inicio (se guarda en el sistema) ---------- */
+let borr=null,borrAplicado=null,tocado=false,tBorr=null,guardando=false;
+const B_IDS=['iGrupo','iResp','iFondo','iFondoD','iDif','iSinInfo'];
+function leerForm(){const v={};for(const id of B_IDS){const e=document.getElementById(id);if(!e)continue;if(e.type==='checkbox'){if(e.checked)v[id]='1'}else if(e.value!=='')v[id]=e.value}const si={},sd={};document.querySelectorAll('[data-si]').forEach(i=>{if(i.value!=='')si[i.dataset.si]=i.value});document.querySelectorAll('[data-sd]').forEach(i=>{if(i.value!=='')sd[i.dataset.sd]=i.value});return{v,si,sd}}
+function hayAlgo(x){return Object.keys(x.v).length+Object.keys(x.si).length+Object.keys(x.sd).length>0}
+async function guardarBorr(manual){if(!db||abierta)return;clearTimeout(tBorr);const x=leerForm();
+  if(!hayAlgo(x)){if(manual)toast('Todavía no cargaste nada',true);return}
+  guardando=true;try{await db.doc('borrador/inicio').set({...x,at:Date.now()});const t=$('#iSaveTxt');t.textContent='✓ Guardado a las '+ahoraHM()+'. Si cerrás la página, al volver sigue cargado.';t.style.color='var(--ok,#15803d)';if(manual)toast('Guardado. Pueden seguir después o desde otro teléfono')}
+  catch(e){const t=$('#iSaveTxt');t.textContent='⚠️ No se pudo guardar: '+errMsg(e);t.style.color='var(--bad,#b91c1c)';if(manual)toast(errMsg(e),true)}guardando=false}
+function aplicarBorr(){if(!borr||tocado||borrAplicado===borr.at||abierta)return;if(!document.querySelector('[data-si]'))return;{const g=document.getElementById('iGrupo'),v=borr.v&&borr.v.iGrupo;if(g&&v&&![...g.options].some(o=>o.value===v))return}borrAplicado=borr.at;
+  for(const[id,val]of Object.entries(borr.v||{})){const e=document.getElementById(id);if(e&&e.type==='checkbox'){e.checked=!!val}else if(e){e.value=val;if(id==='iGrupo')e.dispatchEvent(new Event('change'))}}
+  for(const[id,val]of Object.entries(borr.si||{})){const e=document.querySelector(`[data-si="${CSS.escape(id)}"]`);if(e)e.value=val}
+  for(const[id,val]of Object.entries(borr.sd||{})){const e=document.querySelector(`[data-sd="${CSS.escape(id)}"]`);if(e)e.value=val}
+  difsInicio();const t=$('#iSaveTxt');t.textContent='Se recuperó lo cargado a las '+hm(borr.at)+'. Revisalo y seguí.';t.style.color=''}
+{const _ri=renderInicio;renderInicio=function(){_ri();aplicarBorr()}}
+$('#inicio').addEventListener('input',e=>{if(!e.target.matches('input,textarea,select')||e.target.id==='iFecha'||e.target.id==='iHora')return;tocado=true;const t=$('#iSaveTxt');t.textContent='Guardando…';t.style.color='';clearTimeout(tBorr);tBorr=setTimeout(()=>guardarBorr(false),1500)});
+$('#inicio').addEventListener('change',e=>{if((e.target.id==='iGrupo'||e.target.id==='iSinInfo')&&e.isTrusted){tocado=true;clearTimeout(tBorr);tBorr=setTimeout(()=>guardarBorr(false),800)}});
+$('#iSave').addEventListener('click',()=>guardarBorr(true));
+addEventListener('pagehide',()=>{if(tBorr&&tocado)guardarBorr(false)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&tBorr&&tocado)guardarBorr(false)});
 $('#iPdf').addEventListener('click',e=>bajarRec(recForm(),e.currentTarget));
 $('#iOk').addEventListener('click',async()=>{
   if(!db||abierta||abriendo)return;
   const fecha=$('#iFecha').value||hoy(),hh=$('#iHora').value||ahoraHM();
   const stock={};let n=0;document.querySelectorAll('[data-si]').forEach(i=>{const p=prods[i.dataset.si];if(!p)return;const c=num(i.value);n+=c;stock[p.id]={nombre:p.nombre,precio:num(p.precio),costo:num(p.costo),cubierto:!!p.cubierto,cant:c,aparte:!!p.aparte,insumo:!!p.insumo,unidad:p.unidad||''};const d=document.querySelector(`[data-sd="${CSS.escape(p.id)}"]`);if(d&&d.value!=='')stock[p.id].dijeron=num(d.value)});
-  const go=async()=>{if(abriendo)return;abriendo=true;$('#iOk').disabled=true;$('#iOk').textContent='Abriendo…';try{await db.collection('jornadas').add({fecha,inicio:ts(fecha,hh),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,difRecibido:$('#iDif').value.trim(),...($('#iFondoD').value!==''?{fondoDijeron:num($('#iFondoD').value)}:{}),estado:'abierta'});
-    $('#iResp').value='';$('#iFondo').value='';$('#iFondoD').value='';document.querySelectorAll('[data-si],[data-sd]').forEach(i=>i.value='');$('#iDif').value='';difsInicio();$('#iFecha').value='';$('#iHora').value='';elegido=false;toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}abriendo=false;$('#iOk').disabled=false;$('#iOk').textContent='Empezar a vender'};
+  const go=async()=>{if(abriendo)return;abriendo=true;$('#iOk').disabled=true;$('#iOk').textContent='Abriendo…';try{await db.collection('jornadas').add({fecha,inicio:ts(fecha,hh),responsables:$('#iResp').value.trim(),fondo:num($('#iFondo').value),stock,difRecibido:$('#iDif').value.trim(),...($('#iFondoD').value!==''?{fondoDijeron:num($('#iFondoD').value)}:{}),estado:'abierta',...($('#iSinInfo').checked?{sinInfoPrev:true}:{})});
+    $('#iResp').value='';$('#iFondo').value='';$('#iFondoD').value='';document.querySelectorAll('[data-si],[data-sd]').forEach(i=>i.value='');$('#iDif').value='';difsInicio();$('#iFecha').value='';$('#iHora').value='';elegido=false;clearTimeout(tBorr);tocado=false;borr=null;db.doc('borrador/inicio').delete().catch(()=>{});$('#iSaveTxt').textContent='Lo que cargues se guarda solo mientras escribís.';$('#iSaveTxt').style.color='';$('#iSinInfo').checked=false;toast('¡Día abierto! Buenas ventas')}catch(e){toast(errMsg(e),true)}abriendo=false;$('#iOk').disabled=false;$('#iOk').textContent='Empezar a vender'};
   if(!n){modal(`<h3>No cargaste stock</h3><p>Todos los productos quedan en 0. ¿Empezar igual?</p><div class="row"><button class="pri" id="okI">Empezar igual</button><button data-close>Volver</button></div>`);$('#okI').onclick=()=>{closeModal();go()}}else go()});
 
 /* ---------- vender ---------- */
@@ -503,16 +526,17 @@ function renderRep(){
   <div class="card">
     <h3>Stock: lo que recibieron y lo que dejan</h3>
     <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Recibieron</th><th class="n">Vendieron</th>${cerr?'<th class="n">Dejan</th><th class="n">Dif.</th>':'<th class="n">Quedan</th>'}</tr></thead><tbody>
-    ${P.map(p=>`<tr><td>${esc(p.nombre)}${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, ${p.insumo?' · insumo, no se vende':', aparte de las ventas'}</small>`:''}</td><td class="n">${nf(p.recibido)}</td><td class="n">${p.aparte?(cerr?`${nf(p.usado)} usadas`:'—')+(p.insumo?'':`<br><small class="mut">${p.vendido} vendidos</small>`):p.vendido}</td>${cerr?`<td class="n"><b>${nf(p.dejan)}</b></td><td class="n ${p.dif?'bad':'ok'}">${p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK'}</td>`:`<td class="n">${p.aparte?'al cerrar':nf(p.quedan)}</td>`}</tr>`).join('')}
+    ${P.map(p=>`<tr><td>${esc(p.nombre)}${p.aparte?`<br><small class="mut">stock en ${esc(p.unidad||'unidades')}, ${p.insumo?'insumo, no se vende':'aparte de las ventas'}</small>`:''}</td><td class="n">${nf(p.recibido)}</td><td class="n">${p.aparte?(cerr?`${nf(p.usado)} usadas`:'—')+(p.insumo?'':`<br><small class="mut">${p.vendido} vendidos</small>`):p.vendido}</td>${cerr?`<td class="n"><b>${nf(p.dejan)}</b></td><td class="n ${p.dif?'bad':'ok'}">${p.aparte?'—':p.dif?(p.dif>0?'+':'')+nf(p.dif):'OK'}</td>`:`<td class="n">${p.aparte?'al cerrar':nf(p.quedan)}</td>`}</tr>`).join('')}
     </tbody></table></div>
     ${cerr&&difs.length?`<p class="bad" style="margin-bottom:0">Hay ${difs.length} productos donde lo que dejan no coincide con lo que debería quedar.</p>`:''}
   </div>
-  ${RD.length||j.difRecibido||j.fondoDijeron!=null||Object.values(j.stock||{}).some(x=>x.dijeron!=null)?`<div class="card">
-    <h3>Diferencias al recibir el stock</h3>
+  ${true?`<div class="card">
+    <h3>Diferencias al recibir el stock</h3>${j.sinInfoPrev?'<p class="warn" style="margin-top:0"><b>⏳ El grupo anterior todavía no pasó el stock.</b> Cuando lo pase, cargalo con el botón de abajo y se calculan las diferencias.</p>':''}
     ${j.fondoDijeron!=null&&num(j.fondoDijeron)!==num(j.fondo)?`<p class="bad" style="margin-top:0">Caja: les dijeron ${m(j.fondoDijeron)} y contaron ${m(j.fondo)}.</p>`:''}
-    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Les dijeron</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="ok" style="margin-top:0">El stock coincidió con lo que dijo el grupo anterior.</p>'}
+    ${RD.length?`<div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Les dijeron</th><th class="n">Contaron</th><th class="n">Dif.</th></tr></thead><tbody>${RD.map(d=>`<tr><td>${esc(d.nombre)}</td><td class="n">${nf(d.dijeron)}</td><td class="n">${nf(d.cant)}</td><td class="n bad">${d.cant>d.dijeron?'+':''}${nf(d.cant-d.dijeron)}</td></tr>`).join('')}</tbody></table></div>`:Object.values(j.stock||{}).some(x=>x.dijeron!=null)?'<p class="ok" style="margin-top:0">El stock coincidió con lo que dijo el grupo anterior.</p>':j.sinInfoPrev?'':'<p class="mut" style="margin-top:0">No cargaron lo que dijo el grupo anterior.</p>'}
     ${j.difRecibido?`<p style="margin-bottom:0"><b>Qué anotaron:</b> ${esc(j.difRecibido)}</p>`:''}
-    <div class="row" style="margin-top:12px"><button class="sm" data-recwa>Texto para el grupo anterior</button><button class="sm" data-recpdf>PDF para el grupo anterior</button></div>
+    <div class="row" style="margin-top:12px"><button class="sm pri" data-recedit>✏️ Cargar o corregir lo que dijo el grupo anterior</button></div>
+    <div class="row" style="margin-top:8px"><button class="sm" data-recwa>Texto para el grupo anterior</button><button class="sm" data-recpdf>PDF para el grupo anterior</button></div>
   </div>`:''}
   <div class="card">
     <h3>Detalle de cada venta</h3>
@@ -529,7 +553,23 @@ function calcCierre(){const d=repData();if(!d)return;const e=d.r.esperado;$('#cE
   $('#cDif').textContent=v===''?'—':difTxt(num(v)-e);
   const base=v===''?e:num(v);$('#cRin').textContent=m(base-num($('#cDej').value))}
 $('#cEf').addEventListener('input',calcCierre);$('#cDej').addEventListener('input',calcCierre);
+
+/* ---------- cargar después lo que dijo el grupo anterior ---------- */
+function editarRecibido(j){const ab=j.estado==='abierta',L=Object.entries(j.stock||{}).sort((a,b)=>String(a[1].nombre).localeCompare(String(b[1].nombre),'es'));
+  modal(`<h3 style="margin-top:0">Lo que dijo el grupo anterior</h3><p class="mut" style="margin-top:0;font-size:14px">Escribí lo que el grupo anterior dice que les dejó. ${ab?'Si se equivocaron al contar, corregí también <b>Contamos</b>: con eso sigue el stock del día.':'El día ya está cerrado: solo se puede cambiar lo que dijeron.'}</p>
+  <label class="chk"><input type="checkbox" id="eSin" style="width:auto" ${j.sinInfoPrev?'checked':''}> Todavía no nos pasaron el stock</label>
+  <div class="form" style="margin:10px 0"><label>Plata que dicen que dejaron<input id="eFD" type="number" inputmode="numeric" min="0" placeholder="—" value="${j.fondoDijeron!=null?esc(j.fondoDijeron):''}"></label>${ab?`<label>Plata que contaron<input id="eF" type="number" inputmode="numeric" min="0" value="${esc(num(j.fondo))}"></label>`:''}</div>
+  <div class="stockin dos cab"><span>Producto</span><b>Dicen</b><b>Contamos</b></div>
+  <div style="max-height:45vh;overflow:auto">${L.map(([id,x])=>`<div class="stockin dos"><span>${esc(x.nombre)}${x.aparte?` <small class="mut">en ${esc(x.unidad||'unidades')}</small>`:''}</span><input type="number" inputmode="decimal" step="any" min="0" placeholder="—" data-ed="${esc(id)}" value="${x.dijeron!=null?esc(x.dijeron):''}" aria-label="${esc(x.nombre)}: dicen"><input type="number" inputmode="decimal" step="any" min="0" data-ec="${esc(id)}" value="${esc(num(x.cant))}" ${ab?'':'disabled'} aria-label="${esc(x.nombre)}: contamos"></div>`).join('')}</div>
+  <label style="margin-top:10px">Qué pasó / aclaración<textarea id="eNota" rows="2" placeholder="Ej: nos pasaron el stock a las 18 hs. Faltaban 2 Jaimito.">${esc(j.difRecibido||'')}</textarea></label>
+  <div class="row" style="margin-top:12px"><button class="pri" id="eOk">Guardar</button><button data-close>Cancelar</button></div>`);
+  $('#mBody').addEventListener('input',e=>{if(e.target.matches('[data-ed],#eFD')&&e.target.value!=='')$('#eSin').checked=false});
+  $('#eOk').onclick=async()=>{const stock={};let alguno=false;
+    $('#mBody').querySelectorAll('[data-ed]').forEach(i=>{const id=i.dataset.ed,c=$('#mBody').querySelector(`[data-ec="${CSS.escape(id)}"]`);stock[id]={dijeron:i.value===''?null:num(i.value)};if(i.value!=='')alguno=true;if(ab&&c)stock[id].cant=num(c.value)});
+    const fd=$('#eFD').value,upd={stock,difRecibido:$('#eNota').value.trim(),fondoDijeron:fd===''?null:num(fd),sinInfoPrev:$('#eSin').checked};if(fd!=='')alguno=true;if(ab&&$('#eF'))upd.fondo=num($('#eF').value);
+    $('#eOk').disabled=true;try{await db.doc('jornadas/'+j.id).update(upd);closeModal();toast(alguno?'Guardado. Abajo están las diferencias para mandarle al grupo anterior':'Guardado')}catch(er){$('#eOk').disabled=false;toast(errMsg(er),true)}}}
 $('#rep').addEventListener('click',async e=>{
+  if(e.target.closest('[data-recedit]')){const d=repData();if(d)editarRecibido(d.j);return}
   if(e.target.closest('[data-recwa]')){const d=repData();if(d)mostrarTexto(recTexto(recJ(d.j)));return}
   if(e.target.closest('[data-recpdf]')){const d=repData();if(d)bajarRec(recJ(d.j),e.target.closest('[data-recpdf]'));return}
   const d=repData();if(!d)return;
@@ -646,6 +686,7 @@ renderAll();
   if(!db){clearTimeout(timer);$('#estado').textContent='Sin conexión a los datos';aviso('Para usar el kiosco hay que abrir esta página con una cuenta de Claude que tenga acceso.');return}
   const fresh=s=>{if(!s.metadata.fromCache){ok=true;clearTimeout(timer);aviso('')}};
   db.collection('productos').onSnapshot(s=>{fresh(s);prods={};for(const d of s.docs)prods[d.id]={...d.data(),id:d.id};renderPOS();renderProd()},()=>aviso('No se pudieron leer los productos.'));
+  db.doc('borrador/inicio').onSnapshot(s=>{borr=s.exists?s.data():null;aplicarBorr()},()=>{});
   db.doc('config/general').onSnapshot(s=>{if(s.exists)cfg={...cfg,...s.data()};renderCfg();renderTop()},()=>{});
   db.collection('jornadas').orderBy('inicio','desc').limit(200).onSnapshot(s=>{fresh(s);jornadas=s.docs.map(d=>({...d.data(),id:d.id}));
     abierta=jornadas.find(j=>j.estado==='abierta')||null;const nid=abierta&&abierta.id;
