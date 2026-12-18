@@ -107,7 +107,7 @@ tfoot td{font-weight:700;border-bottom:0}
 
 nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 nav a{flex:1 0 auto;padding:12px 10px}
-@media(max-width:600px){nav{gap:2px}nav a{flex:1 1 auto;font-size:13px;padding:12px 4px}}
+@media(max-width:600px){nav a{flex:1 1 0;font-size:15px;padding:12px 4px}}
 .sub button{flex:1 1 0;padding:10px 4px;font-size:15px}
 .chip{display:inline-block;margin-top:6px;background:var(--org);color:#fff;border-radius:99px;padding:4px 12px;font-weight:600;font-size:14px;text-decoration:none}
 .alerta{display:block;background:light-dark(#fff3e8,#3a2410);border:2px solid var(--org);border-radius:14px;padding:10px 14px;margin-bottom:12px;color:var(--ink);text-decoration:none;font-size:15px}
@@ -137,7 +137,6 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
     <a href="#vender" data-v="vender">Vender</a>
     <a href="#reportes" data-v="reportes">Reportes</a>
     <a href="#stock" data-v="stock">Stock</a>
-    <a href="#proveedores" data-v="proveedores">Proveedores</a>
     <a href="#productos" data-v="productos">Productos</a>
   </nav>
 </div></header>
@@ -282,6 +281,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
           <button class="blue" type="submit">Sumar al stock</button>
         </form>
       </div>
+      <a href="#proveedores" class="card" style="display:block;text-decoration:none;color:inherit"><h3 style="margin:0">Proveedores →</h3><p class="mut" style="margin:4px 0 0;font-size:15px">Cuentas corrientes, compras y pagos<span id="pvRes"></span></p></a>
       <div class="card">
         <h3>Últimos ingresos</h3>
         <div id="ingList" class="mut">Todavía no entró mercadería.</div>
@@ -292,6 +292,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
 
 <!-- PROVEEDORES -->
 <section id="proveedores">
+  <a href="#stock" class="sm" style="display:inline-block;margin-bottom:12px;color:var(--deep);font-weight:600;text-decoration:none">← Volver a Stock</a>
   <div class="grid2">
     <div>
       <div class="card">
@@ -398,7 +399,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 function aviso(t){const a=$('#aviso');a.textContent=t||'';a.style.display=t?'block':'none'}
 
 const VIEWS=['vender','reportes','stock','proveedores','productos'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'vender';for(const s of VIEWS)$('#'+s).classList.toggle('on',s===v);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'vender';for(const s of VIEWS)$('#'+s).classList.toggle('on',s===v);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(v==='proveedores'?'stock':v)))}
 addEventListener('hashchange',route);route();
 
 /* ---------- grupos ---------- */
@@ -759,6 +760,7 @@ const saldoProv=id=>sum(movsDe(id),x=>x.tipo==='compra'?num(x.importe):-num(x.im
 function renderProvs(){
   const l=Object.values(provs).filter(p=>p.activo!==false).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
   const tc=sum(movs.filter(x=>x.tipo==='compra'),x=>num(x.importe)),tp=sum(movs.filter(x=>x.tipo==='pago'),x=>num(x.importe));
+  {const e=$('#pvRes');if(e)e.textContent=tc-tp>0?' · debemos '+m(tc-tp):''}
   $('#provTot').innerHTML=`<div class="stat"><small>Compras</small><b>${m(tc)}</b></div><div class="stat"><small>Pagos</small><b>${m(tp)}</b></div><div class="stat ${tc-tp>0?'or':''}"><small>Debemos en total</small><b>${m(tc-tp)}</b></div>`;
   $('#provTab tbody').innerHTML=l.length?l.map(p=>{const ms=movsDe(p.id),c=sum(ms.filter(x=>x.tipo==='compra'),x=>num(x.importe)),pg=sum(ms.filter(x=>x.tipo==='pago'),x=>num(x.importe));return `<tr class="${provSel===p.id?'sel':''}" data-prov="${esc(p.id)}" style="cursor:pointer"><td><b>${esc(p.nombre)}</b><br><small class="mut">Tocá para ver la cuenta</small></td><td class="n">${m(c)}</td><td class="n">${m(pg)}</td><td class="n ${c-pg>0?'bad':'ok'}"><b>${m(c-pg)}</b></td></tr>`}).join(''):'<tr><td colspan="4" class="mut">Todavía no hay proveedores. Agregá el primero.</td></tr>';
   const det=$('#provDet'),p=provs[provSel];if(!p){det.style.display='none';return}det.style.display='block';
