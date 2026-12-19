@@ -239,7 +239,7 @@ tr.sel td{background:light-dark(#e8f4fc,#173250)}
     </div>
     <div id="rep"></div>
     <div id="cierre" class="card" style="display:none">
-      <h2>🔒 Cierre del día y arqueo final</h2><p class="mut" style="margin-top:-6px">Cuenten la plata y la mercadería que dejan, y toquen “Cerrar el día” al final.</p>
+      <h2>🔒 Cierre del día y arqueo final</h2><p class="mut" style="margin-top:-6px">Cuenten la plata y la mercadería que dejan, y toquen “Cerrar el día” al final. Lo que van cargando queda guardado aunque cierren la página.</p>
       <h3>1. Plata</h3>
       <div class="form">
         <label>Efectivo contado en la caja<input id="cEf" type="number" inputmode="numeric" min="0"></label>
@@ -712,12 +712,23 @@ function renderRep(){
   if(!cerr){
     const box=$('#cStock');if(box.dataset.j!==j.id||box.children.length!==P.length){box.dataset.j=j.id;box.innerHTML=P.map(p=>`<div class="stockin"${p.sinStock?' style="display:none"':''}><span>${esc(p.nombre)} <small class="mut">${p.aparte?`recibieron ${nf(p.recibido)} ${esc(p.unidad||'')} · <b>contá cuántas quedan</b>`:`debería quedar: <span data-qs="${esc(p.id)}">${nf(p.quedan)}</span>`}</small></span><input type="number" inputmode="decimal" step="any" min="0" data-rs="${esc(p.id)}" data-ap="${p.aparte&&p.recibido>0?1:''}" placeholder="${p.aparte?'?':nf(p.quedan)}" aria-label="Dejan de ${esc(p.nombre)}"></div>`).join('')}
     else P.forEach(p=>{const s=box.querySelector(`[data-qs="${CSS.escape(p.id)}"]`);if(s)s.textContent=nf(p.quedan);const i=box.querySelector(`[data-rs="${CSS.escape(p.id)}"]`);if(i&&!p.aparte)i.placeholder=nf(p.quedan)});
-    if(!$('#cHora').value)$('#cHora').value=ahoraHM();
+    if(!$('#cHora').value)$('#cHora').value=ahoraHM();aplicarBorrC();
     calcCierre()}}
 function calcCierre(){const d=repData();if(!d)return;const e=d.r.esperado;$('#cEsp').textContent=m(e);const v=$('#cEf').value;
   $('#cDif').textContent=v===''?'—':difTxt(num(v)-e);
   const base=v===''?e:num(v);$('#cRin').textContent=m(base-num($('#cDej').value))}
 $('#cEf').addEventListener('input',calcCierre);$('#cDej').addEventListener('input',calcCierre);
+
+
+/* ---------- borrador del cierre ---------- */
+let borrC=null,tBC=null;
+function aplicarBorrC(){if(!abierta||!borrC||borrC.jid!==abierta.id)return;const act=document.activeElement;
+  for(const[id,v]of Object.entries(borrC.rs||{})){const i=document.querySelector(`#cStock [data-rs="${CSS.escape(id)}"]`);if(i&&i.value===''&&i!==act)i.value=v}
+  for(const[k,s]of[['ef','#cEf'],['dej','#cDej'],['obs','#cObs']]){const e=$(s);if(e&&e.value===''&&e!==act&&borrC[k]!=null&&borrC[k]!=='')e.value=borrC[k]}
+  calcCierre()}
+async function guardarBorrC(){if(!abierta||!db)return;const rs={};document.querySelectorAll('#cStock [data-rs]').forEach(i=>{if(i.value!=='')rs[i.dataset.rs]=num(i.value)});
+  try{await db.doc('borrador/cierre').set({jid:abierta.id,rs,ef:$('#cEf').value,dej:$('#cDej').value,obs:$('#cObs').value,at:Date.now()})}catch(e){}}
+$('#cierre').addEventListener('input',()=>{clearTimeout(tBC);tBC=setTimeout(guardarBorrC,700)});
 
 /* ---------- cargar después lo que dijo el grupo anterior ---------- */
 function editarRecibido(j){const ab=j.estado==='abierta',L=Object.entries(j.stock||{}).sort((a,b)=>String(a[1].nombre).localeCompare(String(b[1].nombre),'es'));
@@ -765,7 +776,7 @@ $('#cOk').addEventListener('click',()=>{
     const cierre={at:ts(j.fecha,$('#cHora').value||ahoraHM()),efectivoContado:ef,dejan:dej,rinden:ef-dej,restante,obs:$('#cObs').value.trim()};
     const r2=calc({...j,cierre},d.vs);
     try{await db.doc('jornadas/'+j.id).update({estado:'cerrada',cierre,resumen:{...resumen(j,r2),difCaja:ef-r.esperado}});
-      $('#cEf').value='';$('#cDej').value='';$('#cObs').value='';$('#cHora').value='';toast('Día cerrado. El próximo grupo recibe este stock y esta caja')}catch(e){toast(errMsg(e),true)}}});
+      $('#cEf').value='';$('#cDej').value='';$('#cObs').value='';$('#cHora').value='';db.doc('borrador/cierre').set({jid:null,rs:{}}).catch(()=>{});toast('Día cerrado. El próximo grupo recibe este stock y esta caja')}catch(e){toast(errMsg(e),true)}}});
 
 /* ---------- reportes por grupo y consolidados ---------- */
 function resJ(j){if(j.estado==='abierta'){if(!abierta||abierta.id!==j.id)return null;const r=calc(j,ventas);return{...resumen(j,r),difCaja:0,abierto:true}}return j.resumen||null}
@@ -1069,6 +1080,7 @@ renderAll();
   db.collection('productos').onSnapshot(s=>{fresh(s);prods={};for(const d of s.docs)prods[d.id]={...d.data(),id:d.id};renderAll()},()=>aviso('No se pudieron leer los productos.'));
   db.collection('cuentas').onSnapshot(s=>{cuentas=s.docs.map(d=>({...d.data(),id:d.id}));renderCtas()},()=>{});
   db.doc('borrador/inicio').onSnapshot(s=>{borr=s.exists?s.data():null;aplicarBorr()},()=>{});
+  db.doc('borrador/cierre').onSnapshot(s=>{borrC=s.exists?s.data():null;aplicarBorrC()},()=>{});
   db.doc('config/general').onSnapshot(s=>{if(!s.metadata.fromCache)cfgLeida=true;if(s.exists)cfg={...cfg,...s.data()};renderCfg();renderAll();renderDias()},()=>{});
   db.collection('ingresos').onSnapshot(s=>{ingresos=s.docs.map(d=>({...d.data(),id:d.id}));renderAll()},()=>{});
   db.collection('proveedores').onSnapshot(s=>{provs={};for(const d of s.docs)provs[d.id]={...d.data(),id:d.id};renderProvs();renderAgg()},()=>{});
